@@ -167,7 +167,11 @@ public static class ConfigService
         {
             var full = Path.GetFullPath(path);
             var dirs = new[] { AppPaths.ConfigDir, AppPaths.AppDataDir };
-            var names = new[] { ConfigFileName, BackupFileName, TempFileName, BackupFileName + ".tmp" };
+            var names = new[]
+            {
+                ConfigFileName, BackupFileName, TempFileName, BackupFileName + ".tmp",
+                "ocr_history.dat", "ocr_history.dat.tmp", "ocr_history.dat.bak",
+            };
             foreach (var dir in dirs)
             {
                 foreach (var name in names)

@@ -30,6 +30,9 @@ public class AppConfig
 
     public bool AutoStart { get; set; }
 
+    /// <summary>F4 OCR 历史记录开关（默认关闭；历史数据独立 DPAPI 文件保存，不进入导出包）。</summary>
+    public bool EnableHistory { get; set; }
+
     /// <summary>首次运行标记：仅保存在本地内部配置中，不进入导出配置文件。</summary>
     public bool FirstRunDone { get; set; }
 
@@ -70,6 +73,7 @@ public class AppConfig
         AutoCopyAfterOcr = AutoCopyAfterOcr,
         ShowProgressHint = ShowProgressHint,
         AutoStart = AutoStart,
+        EnableHistory = EnableHistory,
         FirstRunDone = FirstRunDone,
     };
 }

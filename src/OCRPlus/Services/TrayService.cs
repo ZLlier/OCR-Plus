@@ -13,6 +13,7 @@ public sealed class TrayService : IDisposable
         Action repeatLastRegion,
         Action clipboardOcr,
         Action translateSelection,
+        Action openHistory,
         Action openSettings,
         Action exit)
     {
@@ -31,6 +32,7 @@ public sealed class TrayService : IDisposable
         menu.Items.Add("剪贴板图片识别", null, (_, _) => clipboardOcr());
         menu.Items.Add("划词翻译", null, (_, _) => translateSelection());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("OCR 历史记录…", null, (_, _) => openHistory());
         menu.Items.Add("设置…", null, (_, _) => openSettings());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => exit());

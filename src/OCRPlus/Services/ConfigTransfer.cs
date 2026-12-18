@@ -88,6 +88,7 @@ public static class ConfigTransfer
         public HotkeySettings Hotkeys { get; set; } = new();
         public bool AutoCopyAfterOcr { get; set; }
         public bool ShowProgressHint { get; set; }
+        public bool EnableHistory { get; set; }
         public bool AutoStart { get; set; }
     }
 
@@ -102,6 +103,7 @@ public static class ConfigTransfer
         public HotkeySettings Hotkeys { get; set; } = new();
         public bool AutoCopyAfterOcr { get; set; }
         public bool ShowProgressHint { get; set; }
+        public bool EnableHistory { get; set; }
         public bool AutoStart { get; set; }
     }
 
@@ -345,6 +347,7 @@ public static class ConfigTransfer
         };
         result.AutoCopyAfterOcr = imp.AutoCopyAfterOcr;
         result.ShowProgressHint = imp.ShowProgressHint;
+        result.EnableHistory = imp.EnableHistory;
         result.AutoStart = imp.AutoStart;
         result.FirstRunDone = l.FirstRunDone;
 
@@ -400,6 +403,7 @@ public static class ConfigTransfer
         sb.AppendLine($"开机自启动：{OnOff(t.AutoStart)}");
         sb.AppendLine($"识别后自动复制：{OnOff(t.AutoCopyAfterOcr)}");
         sb.AppendLine($"显示识别进度提示：{OnOff(t.ShowProgressHint)}");
+        sb.AppendLine($"保存 OCR 历史记录：{OnOff(t.EnableHistory)}（历史数据不进入配置包）");
         sb.AppendLine($"密钥处理：{(includesCredentials ? "将替换为导入文件中的 API 凭据" : "保留本机现有 API 凭据")}");
         foreach (var n in notices)
             sb.AppendLine("注意：" + n);
@@ -545,6 +549,7 @@ public static class ConfigTransfer
         },
         AutoCopyAfterOcr = c.AutoCopyAfterOcr,
         ShowProgressHint = c.ShowProgressHint,
+        EnableHistory = c.EnableHistory,
         AutoStart = c.AutoStart,
     };
 
@@ -576,6 +581,7 @@ public static class ConfigTransfer
         },
         AutoCopyAfterOcr = c.AutoCopyAfterOcr,
         ShowProgressHint = c.ShowProgressHint,
+        EnableHistory = c.EnableHistory,
         AutoStart = c.AutoStart,
     };
 
@@ -590,6 +596,7 @@ public static class ConfigTransfer
         Hotkeys = p.Hotkeys ?? new HotkeySettings(),
         AutoCopyAfterOcr = p.AutoCopyAfterOcr,
         ShowProgressHint = p.ShowProgressHint,
+        EnableHistory = p.EnableHistory,
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };
@@ -605,6 +612,7 @@ public static class ConfigTransfer
         Hotkeys = p.Hotkeys ?? new HotkeySettings(),
         AutoCopyAfterOcr = p.AutoCopyAfterOcr,
         ShowProgressHint = p.ShowProgressHint,
+        EnableHistory = p.EnableHistory,
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };

@@ -39,6 +39,7 @@ public sealed class AppController : IDisposable
     private readonly TranslationService _translationService = new();
     private readonly ScreenshotRegionService _screenshotRegion;
     private SettingsWindow? _settingsWindow;
+    private HistoryWindow? _historyWindow;
     private TranslateWindow? _translateWindow;
     private CancellationTokenSource? _selectionCts;
     private bool _overlayOpen;
@@ -52,14 +53,17 @@ public sealed class AppController : IDisposable
 
     private ProgressSlot? _activeProgress;
 
+    public HistoryService History { get; }
+
     public AppController()
-        : this(new ScreenshotRegionService())
+        : this(new ScreenshotRegionService(), new HistoryService())
     {
     }
 
-    internal AppController(ScreenshotRegionService screenshotRegion)
+    internal AppController(ScreenshotRegionService screenshotRegion, HistoryService? history = null)
     {
         _screenshotRegion = screenshotRegion ?? throw new ArgumentNullException(nameof(screenshotRegion));
+        History = history ?? new HistoryService();
     }
 
     public void Start()
@@ -73,6 +77,8 @@ public sealed class AppController : IDisposable
         }
 
         Config = resolved;
+        History.Enabled = Config.EnableHistory;
+        History.Reload();
         InitializeRuntime();
         AutoStartService.Apply(Config.AutoStart);
         RegisterHotkeysAtStartup();
@@ -141,6 +147,7 @@ public sealed class AppController : IDisposable
             repeatLastRegion: RepeatLastRegion,
             clipboardOcr: ClipboardOcr,
             translateSelection: TranslateSelection,
+            openHistory: OpenHistory,
             openSettings: OpenSettings,
             exit: Shutdown);
     }
@@ -177,6 +184,7 @@ public sealed class AppController : IDisposable
 
         bool credentialsChanged = CredentialsChanged(old, draft);
         Config = draft;
+        History.Enabled = Config.EnableHistory; // 关闭后立即停止后续写入
         AutoStartService.Apply(Config.AutoStart);
         if (credentialsChanged) ProviderFactory.ResetCache();
         return true;
@@ -442,6 +450,19 @@ public sealed class AppController : IDisposable
         _settingsWindow.Activate();
     }
 
+    public void OpenHistory()
+    {
+        if (_historyWindow != null)
+        {
+            _historyWindow.Activate();
+            return;
+        }
+        _historyWindow = new HistoryWindow(History);
+        _historyWindow.Closed += (_, _) => _historyWindow = null;
+        _historyWindow.Show();
+        _historyWindow.Activate();
+    }
+
     // ---------- OCR 任务执行（R3 场景/备用 + F2 + v1.4.0 进度/失败反馈） ----------
 
     internal static OcrScene SceneFor(OcrActionKind action) => action switch
@@ -549,6 +570,11 @@ public sealed class AppController : IDisposable
     {
         if (result.Outcome == OcrOutcome.Cancelled) return;
 
+        // F4：仅当前有效的成功 OCR 结果记录一次原始文本（含截图翻译的 OCR 阶段）；
+        // 失败/空结果/取消/被替代结果不记录，后续编辑/合并/复制/翻译/重试翻译不重复记录。
+        if (result.Outcome == OcrOutcome.Success)
+            RecordHistory(result.Text, context.Action);
+
         if (ShouldTranslateAfterOcr(context.Action, result.Outcome))
         {
             // 截图翻译：成功后只打开翻译窗，传递完整原文，不自动写剪贴板
@@ -588,6 +614,22 @@ public sealed class AppController : IDisposable
                 ShowOcrFailure($"识别失败：{result.ErrorMessage}", result, context, retryable, needsSettings);
                 break;
         }
+    }
+
+    internal static string HistorySourceLabel(OcrActionKind action) => action switch
+    {
+        OcrActionKind.ScreenshotOcr => "截图识别",
+        OcrActionKind.ClipboardOcr => "剪贴板识别",
+        OcrActionKind.ScreenshotTranslate => "截图翻译",
+        OcrActionKind.RepeatLastRegion => "重新识别上次区域",
+        _ => "OCR 识别",
+    };
+
+    private void RecordHistory(string text, OcrActionKind action)
+    {
+        var add = History.Add(text, HistorySourceLabel(action));
+        if (add.Outcome == HistorySaveOutcome.Failed)
+            Toast($"OCR 识别成功，但历史记录保存失败：{add.Error}");
     }
 
     private void ShowOcrFailure(string message, OcrResult result, OcrTaskContext context,

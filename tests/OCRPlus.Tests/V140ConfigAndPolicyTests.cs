@@ -129,6 +129,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         Assert.Equal("Shift+F4", result.Config!.Hotkeys.ScreenshotTranslate);
         Assert.Equal("Ctrl+Alt+R", result.Config.Hotkeys.RepeatLastRegion);
         Assert.False(result.Config.ShowProgressHint);
+        Assert.False(result.Config.EnableHistory);
         Assert.Equal("F4", result.Config.Hotkeys.ScreenshotOcr);
     }
 
@@ -139,6 +140,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         cfg.Hotkeys.ScreenshotTranslate = "Shift+F2";
         cfg.Hotkeys.RepeatLastRegion = "Ctrl+Alt+F9";
         cfg.ShowProgressHint = true;
+        cfg.EnableHistory = true;
         cfg.Ocr.ScreenshotProfileId = OcrProfileCatalog.TencentGeneralAccurate;
         cfg.Ocr.ClipboardProfileId = OcrProfileCatalog.BaiduAccurateBasic;
         cfg.Ocr.FallbackProfileId = OcrProfileCatalog.BaiduGeneral;
@@ -152,6 +154,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         Assert.Equal("Shift+F2", plain.Config!.Hotkeys.ScreenshotTranslate);
         Assert.Equal("Ctrl+Alt+F9", plain.Config.Hotkeys.RepeatLastRegion);
         Assert.True(plain.Config.ShowProgressHint);
+        Assert.True(plain.Config.EnableHistory);
         Assert.Equal(OcrProfileCatalog.TencentGeneralAccurate, plain.Config.Ocr.ScreenshotProfileId);
         Assert.Equal(OcrProfileCatalog.BaiduAccurateBasic, plain.Config.Ocr.ClipboardProfileId);
         Assert.Equal(OcrProfileCatalog.BaiduGeneral, plain.Config.Ocr.FallbackProfileId);
@@ -165,6 +168,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         Assert.Equal("Shift+F2", enc.Config!.Hotkeys.ScreenshotTranslate);
         Assert.Equal("Ctrl+Alt+F9", enc.Config.Hotkeys.RepeatLastRegion);
         Assert.True(enc.Config.ShowProgressHint);
+        Assert.True(enc.Config.EnableHistory);
         Assert.Equal(OcrProfileCatalog.TencentGeneralAccurate, enc.Config.Ocr.ScreenshotProfileId);
         Assert.Equal("AK_V140", enc.Config.Baidu.OcrApiKey);
         Assert.Equal("SID_V140", enc.Config.Tencent.SecretId);
@@ -181,6 +185,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         imported.ShowProgressHint = true;
         imported.Hotkeys.ScreenshotTranslate = "Shift+F2";
         imported.Hotkeys.RepeatLastRegion = "Ctrl+Alt+F9";
+        imported.EnableHistory = true;
         imported.Ocr.DefaultProfileId = OcrProfileCatalog.BaiduGeneralBasic;
         imported.Ocr.ScreenshotProfileId = OcrProfileCatalog.TencentGeneralBasic;
         imported.Ocr.FallbackProfileId = OcrProfileCatalog.BaiduGeneral;
@@ -190,6 +195,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         Assert.True(merged.ShowProgressHint);
         Assert.Equal("Shift+F2", merged.Hotkeys.ScreenshotTranslate);
         Assert.Equal("Ctrl+Alt+F9", merged.Hotkeys.RepeatLastRegion);
+        Assert.True(merged.EnableHistory);
         Assert.Equal(OcrProfileCatalog.TencentGeneralBasic, merged.Ocr.ScreenshotProfileId);
         // 截图场景是腾讯接口，百度备用属于跨服务商，导入未经本机确认保持关闭
         Assert.False(merged.Ocr.EnableFallback);
@@ -199,6 +205,7 @@ public class V140ConfigAndPolicyTests : IDisposable
         Assert.Contains("截图翻译=Shift+F2", summary);
         Assert.Contains("重新识别上次区域=Ctrl+Alt+F9", summary);
         Assert.Contains("显示识别进度提示：开", summary);
+        Assert.Contains("保存 OCR 历史记录：开", summary);
 
         // 同服务商备用导入保持启用，但摘要必须展示接收方与可能额外费用提示
         var sameImported = ValidConfig();

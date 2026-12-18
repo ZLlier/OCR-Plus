@@ -13,6 +13,9 @@ public static class AppPaths
     /// <summary>上一份配置的备份（保存时自动生成，加载失败/缺失时用于恢复）。</summary>
     public static string BackupFile => Path.Combine(ConfigDir, "config.json.bak");
 
+    /// <summary>F4 OCR 历史记录（独立 DPAPI 加密文件，仅保存成功识别原文/时间/来源动作）。</summary>
+    public static string HistoryFile => Path.Combine(ConfigDir, "ocr_history.dat");
+
     /// <summary>回退目录（exe 目录不可写时使用）。</summary>
     public static string AppDataDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OCRPlus");

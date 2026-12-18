@@ -17,6 +17,7 @@ public partial class SettingsWindow : Window
     private AppConfig _cfg => _controller.Config;
     private bool _loadingUi;
     private bool _ocrTestBusy;
+    private bool _pendingClearHistory;
 
     private sealed class ProfileOption
     {
@@ -42,6 +43,7 @@ public partial class SettingsWindow : Window
         // 关于区
         VersionText.Text = $"OCR+ v{AppInfo.Version}";
         ChangelogText.Text =
+            "v1.5.0  OCR 历史记录：默认关闭，仅记录成功识别的原文/时间/来源动作，最多 50 条，独立 DPAPI 加密存储，托盘查看支持搜索/复制/删除/清空，不进配置包或日志\n" +
             "v1.4.1  新增“重新识别上次区域”（默认 Ctrl+Alt+R，可改键/禁用），按内存中最近有效框选区域重新截取当前屏幕并执行普通 OCR；结果窗对有效屏幕区域结果显示“重新识别”\n" +
             "v1.4.0  分场景 OCR 接口（截图/剪贴板）与可选备用接口、智能合并换行/撤销、截图翻译、结果窗布局与快捷键、翻译窗原文预览/重试、可选的延迟识别进度提示\n" +
             "v1.3.1  内置多 OCR 产品：百度 4 个 / 腾讯云 3 个通用识别接口，可选产品、验证凭据、测试此接口（内置样图，可能计费），未测试通过不能切换默认接口\n" +
@@ -142,6 +144,7 @@ public partial class SettingsWindow : Window
         var merged = ConfigImportFlow.PromptAndPrepare(this, _cfg, out _);
         if (merged == null) return;
 
+        bool historyWasEnabled = _cfg.EnableHistory;
         if (!_controller.ReplaceConfig(merged, out var applyError))
         {
             MessageBox.Show($"导入失败：{applyError}", "OCR+",
@@ -149,6 +152,22 @@ public partial class SettingsWindow : Window
             return;
         }
         LoadConfig();
+        if (historyWasEnabled && !_controller.Config.EnableHistory && _controller.History.HasExistingData)
+        {
+            var clear = MessageBox.Show(
+                "导入配置已关闭 OCR 历史记录写入。是否同时清除已有历史记录？\n选择「否」将保留在本机（仅停止写入）。",
+                "OCR 历史记录", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (clear == MessageBoxResult.Yes)
+            {
+                if (!_controller.History.Clear(out var historyError))
+                    MessageBox.Show($"清空历史记录失败：{historyError}", "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            else
+            {
+                MessageBox.Show("历史记录已保留在本机（仅停止后续写入）。", "OCR+",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
 
         var missing = ConfigTransfer.GetMissingCredentials(_controller.Config);
         if (missing.Count > 0)
@@ -199,7 +218,9 @@ public partial class SettingsWindow : Window
 
             AutoCopyCb.IsChecked = cfg.AutoCopyAfterOcr;
             ShowProgressHintCb.IsChecked = cfg.ShowProgressHint;
+            EnableHistoryCb.IsChecked = cfg.EnableHistory;
             AutoStartCb.IsChecked = cfg.AutoStart;
+            _pendingClearHistory = false;
 
             // R3 场景与备用接口
             SelectProfileOption(ScreenshotProductCb, cfg.Ocr?.ScreenshotProfileId ?? "");
@@ -250,6 +271,7 @@ draft.OcrProvider = provider;
 
         draft.AutoCopyAfterOcr = AutoCopyCb.IsChecked == true;
         draft.ShowProgressHint = ShowProgressHintCb.IsChecked == true;
+        draft.EnableHistory = EnableHistoryCb.IsChecked == true;
         draft.AutoStart = AutoStartCb.IsChecked == true;
         draft.FirstRunDone = true;
         return draft;
@@ -281,6 +303,7 @@ draft.OcrProvider = provider;
         Hotkeys = new { c.Hotkeys.ScreenshotOcr, c.Hotkeys.ScreenshotTranslate, c.Hotkeys.RepeatLastRegion, c.Hotkeys.ClipboardOcr, c.Hotkeys.TranslateSelection },
         c.AutoCopyAfterOcr,
         c.ShowProgressHint,
+        c.EnableHistory,
         c.AutoStart,
     });
 
@@ -739,7 +762,71 @@ draft.OcrProvider = provider;
             MessageBox.Show(error, "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        if (_pendingClearHistory)
+        {
+            _pendingClearHistory = false;
+            if (!_controller.History.Clear(out var historyError))
+                MessageBox.Show($"清空历史记录失败：{historyError}", "OCR+",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         Close();
+    }
+
+    private void HistoryCb_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi) return;
+        if (EnableHistoryCb.IsChecked == true)
+        {
+            _pendingClearHistory = false;
+            return;
+        }
+        if (!_controller.History.HasExistingData)
+        {
+            _pendingClearHistory = false;
+            return;
+        }
+        var choice = MessageBox.Show(
+            $"已关闭 OCR 历史记录写入。是否同时清除已有的 {_controller.History.Count} 条历史记录？\n\n" +
+            "选择「是」：清空已有记录；选择「否」：保留在本机（仅停止写入）；选择「取消」：保持开启。",
+            "OCR 历史记录", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+        if (choice == MessageBoxResult.Yes)
+        {
+            _pendingClearHistory = true;
+        }
+        else if (choice == MessageBoxResult.No)
+        {
+            _pendingClearHistory = false;
+            MessageBox.Show(
+                "历史记录已保留在本机，仅停止后续写入（点击「保存并应用」后生效）。可随时在设置或托盘历史窗口中清空。",
+                "OCR+", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else
+        {
+            _loadingUi = true;
+            try { EnableHistoryCb.IsChecked = true; }
+            finally { _loadingUi = false; }
+        }
+    }
+
+    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var history = _controller.History;
+        if (!history.HasExistingData)
+        {
+            MessageBox.Show("暂无历史记录。", "OCR+", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var confirm = MessageBox.Show(
+            "确定清空全部 OCR 历史记录？此操作不可撤销。",
+            "清空历史记录", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes) return;
+        if (!history.Clear(out var error))
+        {
+            MessageBox.Show($"清空历史记录失败：{error}", "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _pendingClearHistory = false;
+        MessageBox.Show("历史记录已清空。", "OCR+", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();

@@ -166,6 +166,13 @@
                 <CheckBox x:Name="AutoCopyCb" Content="识别后自动复制到剪贴板（不弹结果窗）" FontSize="13" Margin="0,2"/>
                 <CheckBox x:Name="ShowProgressHintCb" Content="显示识别进度提示（超过 300ms 延迟出现，可取消/重试）"
                           FontSize="13" Margin="0,10,0,2"/>
+                <CheckBox x:Name="EnableHistoryCb" Content="保存 OCR 历史记录（仅成功识别的原文；最多 50 条，本机 DPAPI 加密）"
+                          FontSize="13" Margin="0,10,0,2" Checked="HistoryCb_Changed" Unchecked="HistoryCb_Changed"/>
+                <TextBlock Text="默认关闭。只记录成功识别的原文、时间和来源动作，不记录编辑内容/译文/失败/取消；可从托盘查看最近 50 条，支持关键词搜索、复制、单条删除与全部清空。历史数据独立保存，不进入配置导出包或诊断日志。关闭后立即停止写入，并可选择清除或保留已有记录。"
+                           FontSize="11" Foreground="#999" TextWrapping="Wrap" Margin="8,0,0,0"/>
+                <Button x:Name="ClearHistoryBtn" Content="清空历史记录…" Style="{StaticResource FlatButton}"
+                        Background="#EEE" Click="ClearHistory_Click" Height="28" Padding="10,3"
+                        HorizontalAlignment="Left" Margin="0,6,0,0"/>
                 <CheckBox x:Name="AutoStartCb" Content="开机自启动（写入当前用户启动项）" FontSize="13" Margin="0,10,0,2"/>
             </StackPanel>
         </GroupBox>

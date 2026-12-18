@@ -438,3 +438,77 @@ dotnet test OCRPlus.sln -c Release
 1. **源码回退**：`git checkout 0ed9b9d -- .`（或 `git revert` 本次提交）恢复到 v1.4.0；可删除新增 `src/OCRPlus/Services/ScreenshotRegionService.cs` 与 `tests/OCRPlus.Tests/ScreenshotRegionServiceTests.cs`；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。
 2. **发布包回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v141` 可在确认后删除。
 3. **配置与密钥**：本轮未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion=2`，仅新增可选热键 `Hotkeys.RepeatLastRegion`（缺省 `Ctrl+Alt+R`）；回退 v1.4.0 会忽略该字段；最近框选区域仅进程内存，重启/回退自然清空，无历史文件或临时文件残留。
+
+---
+
+## 六、v1.5.0（F4 OCR 历史记录）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.4.1（用户已确认通过，提交 `15652a8`）
+- 目标版本：v1.5.0，仅执行需求文档 **F4 OCR 历史记录**；未提前实现 F5a/F5b 等后续功能
+- 交付结论：代码、文档、自动化测试、隔离构建与 UI 冒烟已完成；未执行正式发布，`publish/` 仍为 v1.2.9 未动。
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 工作包 | F4：默认关闭的本地 OCR 历史记录；设置页开关/说明/清空；托盘历史窗口（最近 50 条、关键词内存搜索、复制、单条删除、全部清空）；只记录成功 OCR 原始文本、时间与来源动作（含截图翻译 OCR 阶段）；独立 DPAPI 文件 `ocr_history.dat`，不进入配置导出包与诊断日志；关闭即停写并询问清除/保留；清空清理应用管理的临时/备份文件；损坏/不可写不影响 OCR 并提示保存失败 |
+| 行为 | 仅 `OcrOutcome.Success` 且为当前有效请求时，在进入结果/翻译分支前记录一次原始 OCR 文本；取消、失败、空文本、被替代/迟到结果不记录；不记录划词翻译、译文、用户编辑/合并/复制/搜索/重试翻译与接口测试。来源动作映射为 截图识别 / 剪贴板识别 / 截图翻译 / 重新识别上次区域。关闭开关并保存后立即停止后续写入；存在记录时关闭开关或导入关闭配置会询问是否清除（是=保存/导入应用时清空，否=保留在本机并明确提示，取消=保持开启）；设置页与历史窗清空均需确认。文件回读校验后原子替换，损坏文件不静默覆盖；损坏或不可写时 `Add` 返回 `Failed`，由托盘 Toast 提示且不影响 OCR 结果展示 |
+| 未纳入 | F5a/F5b 离线 OCR 等后续版本功能 |
+
+### 2. 变更清单与行为说明
+
+新增：
+
+- `src/OCRPlus/Services/HistoryService.cs`：`HistorySaveOutcome`（Disabled/Saved/Failed）、`OcrHistoryEntry`（Id/Timestamp/Text/Source）；线程安全内存列表 + 独立 DPAPI 加密文件 `ocr_history.dat`；最多保留最近 50 条；`Add` 关闭时忽略、成功时写 `.tmp` → DPAPI 加密 → 回读解密/JSON/条数校验 → 原子 `File.Move(overwrite)`；损坏文件标记 `IsCorrupt/LoadError`、`Add` 返回失败且不覆盖原文件；`Search` 内存不区分大小写匹配原文/来源动作；`Delete` 单条删除并持久化（最后一条删除时清理文件）；`Clear` 删除主文件与 `.tmp`/`.bak`；`HasExistingData` 覆盖内存记录与主/临时/备份文件；`Reload` 重启加载。
+- `src/OCRPlus/Windows/HistoryWindow.xaml(.cs)`：历史窗口（仅通过 `HistoryService` 访问数据），搜索框、状态行（显示/总数/上限、关闭提示、加载错误）、列表（时间/来源/原文）、复制选中、删除选中、全部清空（确认）、关闭（Esc）；`HistoryListItem` 包装。
+- `tests/OCRPlus.Tests/HistoryServiceTests.cs`：9 项——默认关闭不建文件；51 条裁剪为最新 50、DPAPI 密文不落明文、内存大小写不敏感搜索；重启重载后搜索/单条删除/清空并清理 `.tmp`/`.bak`；关闭立即停写并保留数据；损坏文件不覆盖、Add 失败、清空后恢复；目录不可写返回失败不抛出；历史数据不进入明文/加密配置导出且路径受保护；四类来源动作标签；历史窗口搜索/复制/单条删除 STA 交互。
+
+修改：
+
+- `src/OCRPlus/OCRPlus.csproj`：版本 `1.4.1` → `1.5.0`。
+- `src/OCRPlus/Services/AppConfig.cs`：新增 `EnableHistory`（默认 `false`），`Clone` 同步。
+- `src/OCRPlus/Services/AppPaths.cs`：新增 `HistoryFile`（配置目录下 `ocr_history.dat`）。
+- `src/OCRPlus/Services/ConfigService.cs`：`IsProtectedPath` 新增 `ocr_history.dat` 及 `.tmp`/`.bak`。
+- `src/OCRPlus/Services/ConfigTransfer.cs`：导出/导入/旧格式迁移/`PrepareApply`/摘要加入可选字段 `EnableHistory`；摘要注明“历史数据不进入配置包”；历史文件内容不参与导出。
+- `src/OCRPlus/Services/TrayService.cs`：托盘菜单“设置…”前新增“OCR 历史记录…”。
+- `src/OCRPlus/AppController.cs`：新增 `HistoryService History`（构造器可注入）；`Start` 加载开关并 `Reload`；`TryApplySettings` 保存后立即同步 `History.Enabled`；`OpenHistory` 单例窗口；`HandleOcrResult` 在取消判断之后、自动复制/截图翻译分支之前对成功结果调用一次 `RecordHistory`；`HistorySourceLabel` 映射四种动作；`RecordHistory` 保存失败时 Toast 提示。
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：常规页新增历史记录开关、保存内容/清理规则说明与“清空历史记录…”按钮；关闭且已有记录时 Yes/No/Cancel 询问（是=待保存时清空，否=提示仍保留在本机，取消=恢复开启）；保存成功后执行待清空；清空按钮需确认并清空；导入配置若关闭历史且已有记录则询问清除/保留；草稿/保存/重置/规范 JSON/更新日志（v1.5.0）同步。
+- `README.md`：新增 F4 功能说明、升级说明、目录结构；修正两处已过时的“后续版本”表述。
+- `tests/OCRPlus.Tests/V140ConfigAndPolicyTests.cs`：配置默认关闭、导出/加密导出/导入/合并/摘要包含 `EnableHistory`。
+
+#### 2.1 行为说明
+
+1. **记录范围**：只有成功且非空、当前请求仍有效的 OCR 结果记录一次原始文本；截图翻译在 OCR 阶段记录“截图翻译”；失败/超时/取消/被替代/迟到结果、剪贴板/划词译文、后续合并/编辑/复制/搜索/翻译/重试翻译和接口测试均不记录。空结果不新增记录。
+2. **存储与上限**：独立 `ocr_history.dat` 使用当前用户 DPAPI 加密，最多保留最近 50 条（第 51 条写入后裁剪最旧）；搜索仅在内存中进行，不引入数据库；导出配置只含开关，不含历史；诊断日志不写文本。
+3. **关闭与清空**：关闭开关并保存后立即停止后续写入；已有记录时在设置页关闭会询问是否同时清除，选择“否”会明确提示记录仍在本机保存；清空设置页/历史窗均需确认；清空同时删除主文件与 `.tmp`/`.bak`。导入关闭历史的配置且本机已有记录时同样询问。
+4. **故障处理**：历史文件损坏或目录不可写时 OCR 仍照常展示结果；`HistoryService` 返回 `Failed`（不抛异常、不覆盖损坏文件），`AppController` 通过托盘 Toast 提示“OCR 识别成功，但历史记录保存失败”；损坏文件需在设置/历史窗确认清空后恢复写入。
+5. **配置兼容**：`ConfigVersion` 仍为 2；旧配置/旧导出缺少 `EnableHistory` 时默认关闭。回退到 v1.4.1 时忽略该字段，不读取 `ocr_history.dat`。
+
+### 3. 验证
+
+- 环境：Windows 10.0.19045 x64；单显示器 1920×1080 @125%；.NET SDK 8.0.424（用户目录 `dotnet.exe`）；无真实 API Key，未调用真实云端。
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 2 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 361 / 失败 0 / 跳过 0**（v1.4.1 基线 352 → 新增 9 项；全部使用临时目录/DPAPI 本机用户/模拟剪贴板，不读取真实配置与密钥）。
+  - 新增覆盖摘要：历史默认关闭不建文件；51 条保留最新 50、密文不落明文、内存搜索；重启加载/搜索/删除/清空并清理临时/备份文件；关闭停写与重新开启；损坏文件失败不覆盖、清空恢复；不可写目录失败；配置导出不含历史且保护路径；来源动作标签；历史窗口搜索/复制/单条删除。
+- 隔离发布：`D:\Mine\Code\Zcode\OCR_run_v150\OCRPlus.exe`（146,369,547 字节，SHA-256 `31609a065fcef9c1e8d09bc46db90ce38c82f85dd258226f9f710e436bb64c26`）。
+- 隔离 UI 冒烟：**25 PASS / 0 FAIL**——首次欢迎与设置窗版本 v1.5.0；默认关闭；更新日志包含 v1.5.0；清空按钮存在；设置页说明保存内容与清理规则；预置 DPAPI 加密历史文件后开启再关闭弹出 Yes/No/Cancel 询问，选择“否”提示“历史记录已保留在本机…”，文件保留且开关保持关闭；点击“清空历史记录…”弹出确认，确认后提示已清空且历史文件删除；重新开启并保存后设置窗关闭，解密配置确认 `EnableHistory=true`，无成功 OCR 前不创建历史文件；进程存活且无 `crash.log`。
+  - 说明：冒烟中 WPF 开关触发原生 MessageBox 时 UIA Toggle 调用会因模态框阻塞；改为纯 Win32 读取对话框文本/点击按钮后通过，未改动产品代码。
+- 重启/单实例检查：**7 PASS / 0 FAIL**（已有配置重启不弹首导、单实例提示含 v1.5.0 并退出、首实例正常、无 `crash.log`）。
+- 说明：`publish/` 未改动（仍 v1.2.9）；根目录 `OCRPlus-settings.json` 未读取/修改且保持忽略；未使用真实密钥。
+
+### 4. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **真实 OCR 成功自动写入历史**：无真实 Key，未端到端验证“成功识别 → 历史列表出现一条原文/时间/来源动作”；`HistoryService` 写入/裁剪/搜索/删除与窗口 STA 交互已测，`AppController` 记录点与来源标签由代码审查和标签测试覆盖，需真实 Key 复测成功、失败、取消、截图翻译 OCR 阶段、重试/编辑不重复记录。
+2. **保存失败 Toast 真机提示**：服务层损坏/不可写返回 `Failed` 已测；完整 OCR 成功且写入失败时的结果窗 + 托盘 Toast 实际弹出未真机验证。
+3. **托盘菜单打开历史窗口**：WinForms NotifyIcon 右键菜单“OCR 历史记录…”未做 UI 自动化点击；`HistoryWindow` 本身搜索/复制/单条删除由 STA 测试覆盖；历史窗“全部清空”确认框未单独 STA 测试（设置页清空确认流程已在 UI 冒烟验证）。
+4. **导入配置关闭历史并询问清除/保留**：代码已实现，未做 UI 自动化；字段导入导出、摘要与默认值已自动化覆盖。
+5. **跨用户 DPAPI/手动损坏真实文件**：损坏与解密失败在服务层按同一异常路径处理并有单元测试；未在真实多 Windows 账户或手工破坏用户目录文件上实测。
+6. **旧功能与既有多显示器/真实 Key 遗留**：沿用前五章未验证项；本轮未重新逐项真机回归普通 F4/Ctrl+Shift+F4/Ctrl+Shift+D/遮挡排除等。
+7. **F5a/F5b 等后续功能**：按范围未开发、未验证。
+
+### 5. 回退步骤
+
+1. **源码回退**：`git checkout 15652a8 -- .`（或 `git revert` 本次提交）恢复到 v1.4.1；可删除新增 `src/OCRPlus/Services/HistoryService.cs`、`src/OCRPlus/Windows/HistoryWindow.xaml(.cs)`、`tests/OCRPlus.Tests/HistoryServiceTests.cs`；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。
+2. **发布包回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v150` 可在确认后删除。
+3. **配置与密钥**：本轮未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion=2`，仅新增可选 `EnableHistory`（默认关闭）；回退 v1.4.1 会忽略该字段，且不再读取或写入 `ocr_history.dat`；若已生成历史文件，回退不会自动删除，用户可按需手动删除该独立文件（历史数据不进入配置导出包或诊断日志）。
