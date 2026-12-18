@@ -7,23 +7,38 @@ public static class ProviderFactory
     private static (string Key, IOcrProvider Provider)? _ocrCache;
     private static (string Key, ITranslateProvider Provider)? _translateCache;
 
-    /// <summary>同一份凭据复用同一个服务商实例（鉴权状态随之复用）；凭据或服务商变化时自动切换。</summary>
+    /// <summary>同一份凭据复用同一个服务商实例（鉴权状态随之复用）；凭据、接口配置或服务商变化时自动切换。</summary>
     public static IOcrProvider CreateOcrProvider(Services.AppConfig cfg)
     {
-        bool tencent = cfg.OcrProvider == "Tencent";
-        string key = tencent
+        string profileId = ResolveOcrProfileId(cfg);
+        if (!OcrProfileCatalog.TryGetProvider(profileId, out string provider))
+            throw new InvalidOperationException($"不支持的 OCR 接口配置：{profileId}");
+
+        bool tencent = provider == "Tencent";
+        string key = profileId + "\u0000" + (tencent
             ? "Tencent\u0000" + cfg.Tencent.SecretId + "\u0000" + cfg.Tencent.SecretKey
-            : "Baidu\u0000" + cfg.Baidu.OcrApiKey + "\u0000" + cfg.Baidu.OcrSecretKey;
+            : "Baidu\u0000" + cfg.Baidu.OcrApiKey + "\u0000" + cfg.Baidu.OcrSecretKey);
 
         lock (Gate)
         {
             if (_ocrCache is { } cached && cached.Key == key) return cached.Provider;
-            IOcrProvider provider = tencent
+            IOcrProvider ocrProvider = tencent
                 ? new TencentOcrProvider(cfg.Tencent)
                 : new BaiduOcrProvider(cfg.Baidu);
-            _ocrCache = (key, provider);
-            return provider;
+            _ocrCache = (key, ocrProvider);
+            return ocrProvider;
         }
+    }
+
+    /// <summary>解析生效的 OCR 接口 ID：优先 Ocr.DefaultProfileId，兼容未迁移的旧版配置 OcrProvider。</summary>
+    private static string ResolveOcrProfileId(Services.AppConfig cfg)
+    {
+        string? id = cfg.Ocr?.DefaultProfileId;
+        if (!string.IsNullOrWhiteSpace(id)) return id;
+
+        string? legacy = OcrProfileCatalog.ForProvider(cfg.OcrProvider);
+        if (legacy != null) return legacy;
+        throw new InvalidOperationException($"不支持的 OCR 服务商配置：{cfg.OcrProvider}");
     }
 
     public static ITranslateProvider CreateTranslateProvider(Services.AppConfig cfg)

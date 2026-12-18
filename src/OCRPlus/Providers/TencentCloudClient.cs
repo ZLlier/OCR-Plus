@@ -9,7 +9,8 @@ namespace OCRPlus.Providers;
 /// </summary>
 internal static class TencentCloudClient
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    // 允许测试注入模拟 HTTP；生产使用默认客户端
+    internal static HttpClient Http { get; set; } = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     /// <summary>发起带签名的腾讯云 API 调用，返回 Response 节点。</summary>
     public static async Task<JsonElement> CallAsync(
@@ -55,7 +56,8 @@ internal static class TencentCloudClient
         request.Headers.TryAddWithoutValidation("X-TC-Version", version);
         if (!string.IsNullOrEmpty(region))
             request.Headers.TryAddWithoutValidation("X-TC-Region", region);
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json; charset=utf-8");
+        // StringContent 会自动追加 charset=utf-8，与签名使用的 content-type:application/json; charset=utf-8 一致
+        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         var resp = await Http.SendAsync(request, ct);
         var json = await resp.Content.ReadAsStringAsync(ct);

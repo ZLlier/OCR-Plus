@@ -1,9 +1,15 @@
 namespace OCRPlus.Services;
 
-/// <summary>应用配置模型。整个配置 JSON 经 DPAPI 加密后落盘。</summary>
+/// <summary>
+/// 应用配置模型。整个配置 JSON 经 DPAPI 加密后落盘。
+/// ConfigVersion：0/1 视为旧版（缺少该字段时按旧版处理），当前版本为 2（含接口配置模型）。
+/// </summary>
 public class AppConfig
 {
-    /// <summary>当前 OCR 服务商："Baidu" | "Tencent"</summary>
+    /// <summary>配置正文版本：旧版配置缺少该字段，默认按 1 处理；当前为 2。</summary>
+    public int ConfigVersion { get; set; } = 1;
+
+    /// <summary>旧版 OCR 服务商选择："Baidu" | "Tencent"。v2 起以 Ocr.DefaultProfileId 为准并保持同步。</summary>
     public string OcrProvider { get; set; } = "Baidu";
 
     /// <summary>当前翻译服务商："Baidu" | "Tencent"</summary>
@@ -11,15 +17,22 @@ public class AppConfig
 
     public BaiduKeys Baidu { get; set; } = new();
     public TencentKeys Tencent { get; set; } = new();
+
+    /// <summary>OCR 接口配置（R1）：引用内置产品 ID，场景留空继承默认。</summary>
+    public OcrProfileSettings Ocr { get; set; } = new();
+
     public HotkeySettings Hotkeys { get; set; } = new();
 
     public bool AutoCopyAfterOcr { get; set; }
     public bool AutoStart { get; set; }
+
+    /// <summary>首次运行标记：仅保存在本地内部配置中，不进入导出配置文件。</summary>
     public bool FirstRunDone { get; set; }
 
     /// <summary>深拷贝一份配置（供设置页编辑草稿，避免修改未保存就影响运行中配置）。</summary>
     public AppConfig Clone() => new()
     {
+        ConfigVersion = ConfigVersion,
         OcrProvider = OcrProvider,
         TranslateProvider = TranslateProvider,
         Baidu = new BaiduKeys
@@ -34,6 +47,14 @@ public class AppConfig
             SecretId = Tencent.SecretId,
             SecretKey = Tencent.SecretKey,
         },
+        Ocr = new OcrProfileSettings
+        {
+            DefaultProfileId = Ocr?.DefaultProfileId ?? "",
+            ScreenshotProfileId = Ocr?.ScreenshotProfileId ?? "",
+            ClipboardProfileId = Ocr?.ClipboardProfileId ?? "",
+            FallbackProfileId = Ocr?.FallbackProfileId ?? "",
+            EnableFallback = Ocr?.EnableFallback ?? false,
+        },
         Hotkeys = new HotkeySettings
         {
             ScreenshotOcr = Hotkeys.ScreenshotOcr,
@@ -43,6 +64,25 @@ public class AppConfig
         AutoCopyAfterOcr = AutoCopyAfterOcr,
         AutoStart = AutoStart,
         FirstRunDone = FirstRunDone,
+    };
+}
+
+/// <summary>OCR 接口配置（R1）：均为内置产品 ID；场景为空表示继承默认，备用为空且关闭。</summary>
+public class OcrProfileSettings
+{
+    public string DefaultProfileId { get; set; } = "";
+    public string ScreenshotProfileId { get; set; } = "";
+    public string ClipboardProfileId { get; set; } = "";
+    public string FallbackProfileId { get; set; } = "";
+    public bool EnableFallback { get; set; }
+
+    public OcrProfileSettings Clone() => new()
+    {
+        DefaultProfileId = DefaultProfileId,
+        ScreenshotProfileId = ScreenshotProfileId,
+        ClipboardProfileId = ClipboardProfileId,
+        FallbackProfileId = FallbackProfileId,
+        EnableFallback = EnableFallback,
     };
 }
 

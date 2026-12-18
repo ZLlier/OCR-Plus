@@ -111,7 +111,7 @@
         <!-- ========== 数据 ========== -->
         <GroupBox Header="数据" Padding="12" Margin="0,14,0,0">
             <StackPanel>
-                <TextBlock Text="备份 / 迁移配置（含全部 Key）。导出可选密码：设了密码可跨机器导入，不设仅本机可用。"
+                <TextBlock Text="导出配置默认保存为 JSON 文件（不含 API 密钥，可免密码跨机导入并保留目标机凭据）；勾选「包含 API 密钥」时需设置密码，用于完整迁移。旧版 .ocrp 仅支持导入。已停止自动备份，重要变更前请手动导出；磁盘损坏或误保存将无法自动撤销。"
                            FontSize="12" Foreground="#666" TextWrapping="Wrap" Margin="0,0,0,10"/>
                 <StackPanel Orientation="Horizontal">
                     <Button Content="导出配置…" Style="{StaticResource FlatButton}" Background="#EEE"
@@ -119,6 +119,8 @@
                     <Button Content="导入配置…" Style="{StaticResource FlatButton}" Background="#EEE"
                             Click="ImportConfig_Click" Height="32" Margin="8,0,0,0"/>
                 </StackPanel>
+                <CheckBox x:Name="IncludeKeysCb" Content="包含 API 密钥（需要密码）" IsChecked="False"
+                          FontSize="12" Margin="0,10,0,0"/>
             </StackPanel>
         </GroupBox>
 

@@ -12,17 +12,18 @@ namespace OCRPlus;
 /// 应用编排中心：托盘、全局热键、各功能入口。
 /// 主窗口隐藏，常驻托盘；所有功能由热键 / 托盘菜单触发。
 /// OCR 请求调度由 OcrService 负责，翻译请求与划词等待由 TranslationService 负责。
+/// 启动时先解析配置（C1/R1）：主配置不可用时通过恢复窗口由用户确认恢复/导入/重置。
 /// </summary>
 public sealed class AppController : IDisposable
 {
     private const int WmHotkey = 0x0312;
 
-    public AppConfig Config { get; private set; }
+    public AppConfig Config { get; private set; } = new();
 
-    private readonly HwndSource _hotkeyHost;
-    private readonly HotkeyManager _hotkeys;
-    private readonly HotkeySet _hotkeySet;
-    private readonly TrayService _tray;
+    private HwndSource? _hotkeyHost;
+    private HotkeyManager? _hotkeys;
+    private HotkeySet? _hotkeySet;
+    private TrayService? _tray;
     private readonly OcrService _ocrService = new();
     private readonly TranslationService _translationService = new();
     private SettingsWindow? _settingsWindow;
@@ -32,8 +33,69 @@ public sealed class AppController : IDisposable
 
     public AppController()
     {
-        Config = ConfigService.Load();
+    }
 
+    public void Start()
+    {
+        var load = ConfigService.LoadMain(AppPaths.ConfigDir);
+        AppConfig? resolved = ResolveStartupConfig(load);
+        if (resolved == null)
+        {
+            Shutdown();
+            return;
+        }
+
+        Config = resolved;
+        InitializeRuntime();
+        AutoStartService.Apply(Config.AutoStart);
+        RegisterHotkeysAtStartup();
+
+        if (!Config.FirstRunDone)
+        {
+            Config.FirstRunDone = true;
+            try
+            {
+                ConfigService.Save(Config, AppPaths.ConfigDir);
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Log("config_save", errorCode: ex.GetType().Name);
+            }
+            new FirstRunWindow(this).Show();
+        }
+    }
+
+    /// <summary>
+    /// 解析启动配置（C1.1）：
+    /// - 主配置可读：直接使用（旧版配置已在 LoadMain 内迁移并按原子方式保存）；
+    /// - 主配置缺失且没有任何配置（全新安装）：正常初始化默认配置；
+    /// - 主配置缺失/损坏且发现旧备份或旧目录配置：显示恢复窗口，由用户确认来源后才恢复；
+    /// - 版本/接口不受支持：显示明确错误，不静默回退旧备份，由用户导入或重置。
+    /// </summary>
+    private AppConfig? ResolveStartupConfig(ConfigLoadResult load)
+    {
+        if (load.Status == ConfigLoadStatus.Ok && load.Config != null)
+        {
+            if (!string.IsNullOrEmpty(load.Warning))
+                MessageBox.Show(load.Warning, "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return load.Config;
+        }
+
+        List<RecoveryCandidate> candidates = new();
+        if (load.Status is ConfigLoadStatus.Missing or ConfigLoadStatus.Corrupt)
+            candidates = ConfigService.FindRecoveryCandidates(AppPaths.ConfigDir, AppPaths.AppDataDir);
+
+        if (load.Status == ConfigLoadStatus.Missing && candidates.Count == 0)
+            return ConfigService.CreateDefault();
+
+        var win = new ConfigRecoveryWindow(load, candidates);
+        if (win.ShowDialog() == true && win.ResultConfig != null)
+            return win.ResultConfig;
+        return null;
+    }
+
+    private void InitializeRuntime()
+    {
         // 隐藏的 hwnd，用于接收全局热键消息
         var parameters = new HwndSourceParameters("OCRPlusHotkeyHost")
         {
@@ -54,26 +116,6 @@ public sealed class AppController : IDisposable
             exit: Shutdown);
     }
 
-    public void Start()
-    {
-        AutoStartService.Apply(Config.AutoStart);
-        RegisterHotkeysAtStartup();
-
-        if (!Config.FirstRunDone)
-        {
-            Config.FirstRunDone = true;
-            try
-            {
-                ConfigService.Save(Config);
-            }
-            catch (Exception ex)
-            {
-                DiagLog.Log("config_save", errorCode: ex.GetType().Name);
-            }
-            new FirstRunWindow(this).Show();
-        }
-    }
-
     /// <summary>
     /// 设置页保存与导入配置的统一入口：
     /// 先校验并切换热键（内部重复/系统冲突在 HotkeySet 内校验），再保存配置；
@@ -83,13 +125,18 @@ public sealed class AppController : IDisposable
     {
         error = string.Empty;
         var old = Config;
+        if (_hotkeySet == null)
+        {
+            error = "应用尚未初始化";
+            return false;
+        }
 
         if (!_hotkeySet.TryReplace(BuildHotkeyBindings(draft), out error))
             return false; // 旧注册保持不变（TryReplace 内部已回滚）
 
         try
         {
-            ConfigService.Save(draft);
+            ConfigService.Save(draft, AppPaths.ConfigDir);
         }
         catch (Exception ex)
         {
@@ -114,7 +161,7 @@ public sealed class AppController : IDisposable
         return ok;
     }
 
-    public void Toast(string text) => _tray.Toast("OCR+", text);
+    public void Toast(string text) => _tray?.Toast("OCR+", text);
 
     // ---------- 功能入口 ----------
 
@@ -296,6 +343,7 @@ public sealed class AppController : IDisposable
 
     private void RegisterHotkeysAtStartup()
     {
+        if (_hotkeySet == null) return;
         bool allOk = _hotkeySet.ApplyInitial(BuildHotkeyBindings(Config), out var errors);
         if (!allOk && errors.Count > 0)
         {
@@ -307,6 +355,7 @@ public sealed class AppController : IDisposable
     private static bool CredentialsChanged(AppConfig a, AppConfig b)
     {
         return a.OcrProvider != b.OcrProvider
+            || a.Ocr.DefaultProfileId != b.Ocr.DefaultProfileId
             || a.TranslateProvider != b.TranslateProvider
             || a.Baidu.OcrApiKey != b.Baidu.OcrApiKey
             || a.Baidu.OcrSecretKey != b.Baidu.OcrSecretKey
@@ -320,7 +369,7 @@ public sealed class AppController : IDisposable
     {
         if (msg == WmHotkey)
         {
-            handled = _hotkeys.OnHotKeyMessage(wParam.ToInt32());
+            handled = _hotkeys?.OnHotKeyMessage(wParam.ToInt32()) ?? false;
         }
         return IntPtr.Zero;
     }
@@ -330,17 +379,17 @@ public sealed class AppController : IDisposable
         _selectionCts?.Cancel();
         _ocrService.Dispose();
         _translationService.Dispose();
-        _hotkeySet.Dispose();
-        _hotkeys.Dispose();
-        _tray.Dispose();
+        _hotkeySet?.Dispose();
+        _hotkeys?.Dispose();
+        _tray?.Dispose();
         Application.Current.Shutdown();
     }
 
     public void Dispose()
     {
-        _hotkeySet.Dispose();
-        _hotkeys.Dispose();
-        _hotkeyHost.Dispose();
+        _hotkeySet?.Dispose();
+        _hotkeys?.Dispose();
+        _hotkeyHost?.Dispose();
         _ocrService.Dispose();
         _translationService.Dispose();
     }

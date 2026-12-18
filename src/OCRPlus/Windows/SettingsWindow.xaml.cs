@@ -9,7 +9,7 @@ using TextBox = System.Windows.Controls.TextBox;
 
 namespace OCRPlus.Windows;
 
-/// <summary>设置窗口：服务商切换、Key 填写与测试、热键自定义、常规选项。</summary>
+/// <summary>设置窗口：服务商切换、Key 填写与测试、热键自定义、常规选项、配置导入导出。</summary>
 public partial class SettingsWindow : Window
 {
     private readonly AppController _controller;
@@ -31,90 +31,100 @@ public partial class SettingsWindow : Window
         // 关于区
         VersionText.Text = $"OCR+ v{AppInfo.Version}";
         ChangelogText.Text =
-            "v1.3.0  稳定性：日志脱敏、配置原子写入与备份保护、百度鉴权复用、识别请求顺序与剪贴板保护、划词异步与热键校验\n" +
+            "v1.3.0  稳定性与配置修复：单份本地配置与原子保存、JSON 配置导入导出（默认不含密钥）、旧配置迁移到接口配置模型、日志脱敏、百度鉴权复用、识别请求顺序与剪贴板保护、划词异步与热键校验\n" +
             "v1.2.x  多语言方向、配置导出导入、结果窗可编辑/搜索/Esc、修复截图选区与窗口布局\n" +
             "v1.0.0  首个版本（参考天若OCR）";
     }
 
     // ---------- 配置导出/导入 ----------
+
     private void ExportConfig_Click(object sender, RoutedEventArgs e)
     {
+        // 只导出已生效配置；有未保存编辑时提示先保存，不隐式应用草稿
+        if (HasUnsavedChanges())
+        {
+            MessageBox.Show("当前有未保存的修改，请先点击「保存并应用」后再导出配置。", "OCR+",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        bool includeKeys = IncludeKeysCb.IsChecked == true;
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
             Title = "导出配置",
-            Filter = "OCR+ 配置 (*.ocrp)|*.ocrp",
-            FileName = $"OCRPlus-config-{DateTime.Now:yyyyMMdd}.ocrp",
+            Filter = "OCR+ 设置 (*.json)|*.json",
+            FileName = "OCRPlus-settings.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            OverwritePrompt = true,
         };
         if (dlg.ShowDialog(this) != true) return;
 
-        var pwd = new PasswordDialog(
-            "设置导出密码（可选）",
-            "设置了密码后可跨机器导入；留空仅本机可用。",
-            allowEmpty: true);
-        pwd.Owner = this;
-        if (pwd.ShowDialog() != true) return;
+        string? password = null;
+        if (includeKeys)
+        {
+            var pwd = new PasswordDialog(
+                "设置导出密码（包含 API 密钥）",
+                "将用密码加密整份可迁移配置（包含 API 密钥）。忘记密码将无法恢复。",
+                allowEmpty: false,
+                requireConfirm: true) { Owner = this };
+            if (pwd.ShowDialog() != true) return;
+            password = pwd.Password;
+        }
 
-        try
+        var result = ConfigTransfer.Export(dlg.FileName, _cfg, includeKeys, password);
+        if (!result.Ok)
         {
-            ConfigTransfer.Export(_cfg, dlg.FileName, pwd.Password);
-            MessageBox.Show($"配置已导出到：\n{dlg.FileName}", "OCR+",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"导出失败：{ex.Message}", "OCR+",
+            MessageBox.Show($"导出失败：{result.Message ?? result.Status.ToString()}", "OCR+",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
+
+        MessageBox.Show(
+            $"配置已导出到：\n{dlg.FileName}\n" +
+            (includeKeys ? "（已加密，包含 API 密钥）" : "（不含 API 密钥，跨机导入时保留目标机凭据）"),
+            "OCR+", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ImportConfig_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "导入配置",
-            Filter = "OCR+ 配置 (*.ocrp)|*.ocrp|所有文件 (*.*)|*.*",
-        };
-        if (dlg.ShowDialog(this) != true) return;
+        // 失败/取消不修改 UI 与运行配置；成功时由 TryApplySettings 原子应用并回滚失败
+        var merged = ConfigImportFlow.PromptAndPrepare(this, _cfg, out _);
+        if (merged == null) return;
 
-        // 先尝试无密码（DPAPI 本机包）；提示需要密码时再弹密码框
-        var imported = ConfigTransfer.Import(dlg.FileName, null, out var err);
-        if (imported == null && err.Contains("需要密码"))
-        {
-            var pwd = new PasswordDialog(
-                "该配置已加密，请输入导出时设置的密码",
-                "",
-                allowEmpty: false);
-            pwd.Owner = this;
-            if (pwd.ShowDialog() != true) return;
-            imported = ConfigTransfer.Import(dlg.FileName, pwd.Password, out err);
-        }
-        if (imported == null)
-        {
-            MessageBox.Show($"导入失败：{err}", "OCR+",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        if (MessageBox.Show("导入将覆盖当前全部设置（服务商、Key、热键、开关），确定继续？",
-                "导入配置", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
-
-        if (!_controller.ReplaceConfig(imported, out var applyError))
+        if (!_controller.ReplaceConfig(merged, out var applyError))
         {
             MessageBox.Show($"导入失败：{applyError}", "OCR+",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         LoadConfig();
-        MessageBox.Show("配置已导入并生效。", "OCR+",
-            MessageBoxButton.OK, MessageBoxImage.Information);
+
+        var missing = ConfigTransfer.GetMissingCredentials(_controller.Config);
+        if (missing.Count > 0)
+        {
+            MessageBox.Show(
+                "配置已导入并生效。\n当前缺少以下 API 凭据，请在设置中填写后点击「保存并应用」：\n" +
+                string.Join("\n", missing),
+                "OCR+", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else
+        {
+            MessageBox.Show("配置已导入并生效。", "OCR+",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
+
+    // ---------- 配置 <-> 界面 ----------
 
     private void LoadConfig() => ApplyConfigToUi(_cfg);
 
     private void ApplyConfigToUi(AppConfig cfg)
     {
-        OcrProviderCb.SelectedIndex = cfg.OcrProvider == "Tencent" ? 1 : 0;
+        string provider = OcrProfileCatalog.TryGetProvider(cfg.Ocr?.DefaultProfileId, out string p)
+            ? p
+            : OcrProfileCatalog.NormalizeProvider(cfg.OcrProvider) ?? "Baidu";
+        OcrProviderCb.SelectedIndex = provider == "Tencent" ? 1 : 0;
         TranslateProviderCb.SelectedIndex = cfg.TranslateProvider == "Tencent" ? 1 : 0;
 
         BaiduOcrAk.Password = cfg.Baidu.OcrApiKey;
@@ -131,6 +141,60 @@ public partial class SettingsWindow : Window
         AutoCopyCb.IsChecked = cfg.AutoCopyAfterOcr;
         AutoStartCb.IsChecked = cfg.AutoStart;
     }
+
+    /// <summary>按当前界面控件构建配置草稿（不修改运行中配置）。</summary>
+    private AppConfig BuildDraft()
+    {
+        var draft = _cfg.Clone();
+        string provider = OcrProviderCb.SelectedIndex == 0 ? "Baidu" : "Tencent";
+        draft.OcrProvider = provider;
+        draft.Ocr.DefaultProfileId = OcrProfileCatalog.ForProvider(provider) ?? OcrProfileCatalog.BaiduGeneralBasic;
+        draft.TranslateProvider = TranslateProviderCb.SelectedIndex == 0 ? "Baidu" : "Tencent";
+
+        draft.Baidu.OcrApiKey = BaiduOcrAk.Password.Trim();
+        draft.Baidu.OcrSecretKey = BaiduOcrSk.Password.Trim();
+        draft.Baidu.TranslateAppId = BaiduTranslateAppId.Text.Trim();
+        draft.Baidu.TranslateSecretKey = BaiduTranslateSecret.Password.Trim();
+        draft.Tencent.SecretId = TencentSid.Password.Trim();
+        draft.Tencent.SecretKey = TencentSk.Password.Trim();
+
+        draft.Hotkeys.ScreenshotOcr = ScreenshotHotkeyBox.Text.Trim();
+        draft.Hotkeys.ClipboardOcr = ClipboardHotkeyBox.Text.Trim();
+        draft.Hotkeys.TranslateSelection = TranslateHotkeyBox.Text.Trim();
+
+        draft.AutoCopyAfterOcr = AutoCopyCb.IsChecked == true;
+        draft.AutoStart = AutoStartCb.IsChecked == true;
+        draft.FirstRunDone = true;
+        return draft;
+    }
+
+    private bool HasUnsavedChanges()
+    {
+        var draft = ConfigMigration.Normalize(BuildDraft()).Config;
+        var current = ConfigMigration.Normalize(_cfg.Clone()).Config;
+        if (draft == null || current == null) return true;
+        return CanonicalJson(draft) != CanonicalJson(current);
+    }
+
+    private static string CanonicalJson(AppConfig c) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        c.ConfigVersion,
+        c.OcrProvider,
+        c.TranslateProvider,
+        Baidu = new { c.Baidu.OcrApiKey, c.Baidu.OcrSecretKey, c.Baidu.TranslateAppId, c.Baidu.TranslateSecretKey },
+        Tencent = new { c.Tencent.SecretId, c.Tencent.SecretKey },
+        Ocr = new
+        {
+            c.Ocr.DefaultProfileId,
+            c.Ocr.ScreenshotProfileId,
+            c.Ocr.ClipboardProfileId,
+            c.Ocr.FallbackProfileId,
+            c.Ocr.EnableFallback,
+        },
+        Hotkeys = new { c.Hotkeys.ScreenshotOcr, c.Hotkeys.ClipboardOcr, c.Hotkeys.TranslateSelection },
+        c.AutoCopyAfterOcr,
+        c.AutoStart,
+    });
 
     // ---------- 服务商面板切换 ----------
     private void OcrProviderCb_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -229,24 +293,7 @@ public partial class SettingsWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         // 在草稿上编辑，提交成功前不修改运行中的配置
-        var draft = _cfg.Clone();
-        draft.OcrProvider = OcrProviderCb.SelectedIndex == 0 ? "Baidu" : "Tencent";
-        draft.TranslateProvider = TranslateProviderCb.SelectedIndex == 0 ? "Baidu" : "Tencent";
-
-        draft.Baidu.OcrApiKey = BaiduOcrAk.Password.Trim();
-        draft.Baidu.OcrSecretKey = BaiduOcrSk.Password.Trim();
-        draft.Baidu.TranslateAppId = BaiduTranslateAppId.Text.Trim();
-        draft.Baidu.TranslateSecretKey = BaiduTranslateSecret.Password.Trim();
-        draft.Tencent.SecretId = TencentSid.Password.Trim();
-        draft.Tencent.SecretKey = TencentSk.Password.Trim();
-
-        draft.Hotkeys.ScreenshotOcr = ScreenshotHotkeyBox.Text.Trim();
-        draft.Hotkeys.ClipboardOcr = ClipboardHotkeyBox.Text.Trim();
-        draft.Hotkeys.TranslateSelection = TranslateHotkeyBox.Text.Trim();
-
-        draft.AutoCopyAfterOcr = AutoCopyCb.IsChecked == true;
-        draft.AutoStart = AutoStartCb.IsChecked == true;
-        draft.FirstRunDone = true;
+        var draft = BuildDraft();
 
         // 热键校验（内部重复/系统冲突）与配置保存在这里统一处理；失败自动恢复旧注册与旧配置
         if (!_controller.TryApplySettings(draft, out var error))
@@ -262,6 +309,7 @@ public partial class SettingsWindow : Window
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         // 只重置界面草稿，不直接修改运行中的配置；点击保存后才生效
-        ApplyConfigToUi(new AppConfig());
+        ApplyConfigToUi(ConfigService.CreateDefault());
+        IncludeKeysCb.IsChecked = false;
     }
 }

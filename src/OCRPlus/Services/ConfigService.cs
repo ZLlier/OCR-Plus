@@ -1,86 +1,156 @@
 using System.Text.Json;
+using OCRPlus.Providers;
 
 namespace OCRPlus.Services;
+
+public enum ConfigLoadStatus
+{
+    Ok,
+    Missing,
+    Corrupt,
+    Unsupported,
+}
+
+public sealed class ConfigLoadResult
+{
+    public ConfigLoadStatus Status { get; init; }
+    public AppConfig? Config { get; init; }
+    public string? Error { get; init; }
+    public string? Warning { get; init; }
+    public bool Migrated { get; init; }
+    public bool Ok => Status == ConfigLoadStatus.Ok && Config != null;
+}
+
+public sealed class RecoveryCandidate
+{
+    public string SourceKind { get; init; } = "";
+    public string Path { get; init; } = "";
+    public DateTime LastWriteTime { get; init; }
+    public AppConfig Config { get; init; } = new();
+}
+
+public sealed class ConfigValidationException : Exception
+{
+    public ConfigValidationException(string message) : base(message) { }
+}
 
 public static class ConfigService
 {
     public const string ConfigFileName = "config.json";
     public const string BackupFileName = "config.json.bak";
+    public const string TempFileName = "config.json.tmp";
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     /// <summary>
-    /// 加载配置，查找顺序（防丢失的三层保险）：
-    /// 1. 配置目录 config.json
-    /// 2. 配置目录 config.json.bak（上一份有效备份，自动恢复）
-    /// 3. %APPDATA%\OCRPlus\config.json（目录迁移兜底）
-    /// 从备份/迁移位置恢复时尝试写回主配置；写回失败不影响返回，也不破坏原备份。
-    /// 全部失败则返回默认配置。
+    /// 读取主配置（C1.1）：
+    /// - 主配置可读时只使用主配置，绝不静默回退到旧备份或旧目录配置；
+    /// - 主配置缺失返回 Missing；损坏/无法解密返回 Corrupt；版本或接口 ID 不受支持返回 Unsupported；
+    /// - 旧版配置先在内存迁移（R1），校验通过后按 C1 原子保存（不创建备份轮换文件）。
     /// </summary>
-    public static AppConfig Load() => Load(AppPaths.ConfigDir, AppPaths.AppDataDir);
-
-    public static AppConfig Load(string configDir, string? appDataDir = null)
+    public static ConfigLoadResult LoadMain(string configDir)
     {
         var mainPath = Path.Combine(configDir, ConfigFileName);
-        var main = TryLoadFile(mainPath);
-        if (main != null) return main;
+        if (!File.Exists(mainPath))
+            return new ConfigLoadResult { Status = ConfigLoadStatus.Missing };
 
-        var candidates = new List<string> { Path.Combine(configDir, BackupFileName) };
-        if (!string.IsNullOrEmpty(appDataDir))
-            candidates.Add(Path.Combine(appDataDir, ConfigFileName));
+        var result = ReadFileAsResult(mainPath);
+        if (result.Status != ConfigLoadStatus.Ok || result.Config == null || !result.Migrated)
+            return result;
 
-        foreach (var candidate in candidates)
+        try
         {
-            var cfg = TryLoadFile(candidate);
-            if (cfg != null)
+            Save(result.Config, configDir);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Log("config_save", errorCode: ex.GetType().Name);
+            return new ConfigLoadResult
             {
-                TryRestore(cfg, configDir);
-                return cfg;
+                Status = ConfigLoadStatus.Ok,
+                Config = result.Config,
+                Migrated = true,
+                Warning = $"配置已从旧版本升级，但写入磁盘失败：{ex.Message}。本次运行使用内存中的升级结果，请检查程序目录写权限。",
+            };
+        }
+    }
+
+    public static ConfigLoadResult LoadMain() => LoadMain(AppPaths.ConfigDir);
+
+    /// <summary>查找可用于兼容恢复的旧备份文件与旧目录配置；只返回校验有效的候选，不做任何写入。</summary>
+    public static List<RecoveryCandidate> FindRecoveryCandidates(string configDir, string? appDataDir = null)
+    {
+        var candidates = new List<RecoveryCandidate>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        seen.Add(Path.GetFullPath(Path.Combine(configDir, ConfigFileName)));
+
+        void TryAdd(string path, string sourceKind)
+        {
+            try
+            {
+                var full = Path.GetFullPath(path);
+                if (!seen.Add(full) || !File.Exists(path)) return;
+                var read = ReadFileAsResult(path);
+                if (read.Status == ConfigLoadStatus.Ok && read.Config != null)
+                {
+                    candidates.Add(new RecoveryCandidate
+                    {
+                        SourceKind = sourceKind,
+                        Path = path,
+                        LastWriteTime = File.GetLastWriteTime(path),
+                        Config = read.Config,
+                    });
+                }
+            }
+            catch
+            {
+                // 单个候选不可读时跳过
             }
         }
-        return new AppConfig();
+
+        TryAdd(Path.Combine(configDir, BackupFileName), "旧备份文件");
+        if (!string.IsNullOrEmpty(appDataDir))
+            TryAdd(Path.Combine(appDataDir, ConfigFileName), "旧目录配置");
+        return candidates;
+    }
+
+    /// <summary>新建默认配置（当前版本 2，默认接口 baidu.general-basic）。</summary>
+    public static AppConfig CreateDefault()
+    {
+        var norm = ConfigMigration.Normalize(new AppConfig());
+        return norm.Config ?? new AppConfig();
     }
 
     public static void Save(AppConfig cfg) => Save(cfg, AppPaths.ConfigDir);
 
     /// <summary>
-    /// 保存配置：
-    /// 1. 同目录写临时文件并回读校验（DPAPI 解密 + 反序列化）；
-    /// 2. 仅在主配置有效时才用主配置轮换备份（损坏的主配置不覆盖已有备份）；
+    /// 保存配置（C1.1）：
+    /// 1. 校验并迁移到当前配置版本；
+    /// 2. 同目录写临时文件并回读校验（DPAPI 解密 + 反序列化 + 迁移校验）；
     /// 3. 原子替换主配置。
-    /// 首次保存不产生备份；从备份恢复时不会轮换备份。
+    /// 不创建/轮换 config.json.bak；失败时保留原主配置并清理本次临时文件。
     /// </summary>
     public static void Save(AppConfig cfg, string configDir)
     {
-        Directory.CreateDirectory(configDir);
-        var mainPath = Path.Combine(configDir, ConfigFileName);
-        var bakPath = Path.Combine(configDir, BackupFileName);
-        var tmpPath = Path.Combine(configDir, ConfigFileName + ".tmp");
+        var norm = ConfigMigration.Normalize(cfg);
+        if (norm.Config == null)
+            throw new ConfigValidationException(norm.Error ?? "配置无效");
 
-        var json = JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true });
+        Directory.CreateDirectory(configDir);
+        string mainPath = Path.Combine(configDir, ConfigFileName);
+        string tmpPath = Path.Combine(configDir, TempFileName);
+
+        var json = JsonSerializer.Serialize(norm.Config, JsonOptions);
         var bytes = Dpapi.Protect(json);
 
         try
         {
             File.WriteAllBytes(tmpPath, bytes);
 
-            // 验证临时文件可读（可解密且可反序列化）后才允许替换
-            if (TryLoadFile(tmpPath) == null)
+            // 回读校验：临时文件必须可解密、可反序列化且通过迁移/校验
+            if (!VerifyBytes(File.ReadAllBytes(tmpPath)))
                 throw new IOException("配置写入校验失败");
-
-            // 仅用有效主配置轮换备份
-            if (File.Exists(mainPath) && TryLoadFile(mainPath) != null)
-            {
-                var bakTmp = bakPath + ".tmp";
-                try
-                {
-                    File.Copy(mainPath, bakTmp, overwrite: true);
-                    File.Move(bakTmp, bakPath, overwrite: true);
-                }
-                catch
-                {
-                    // 备份轮换失败不阻塞主配置保存，保留旧备份
-                    TryDelete(bakTmp);
-                }
-            }
 
             File.Move(tmpPath, mainPath, overwrite: true);
         }
@@ -90,30 +160,72 @@ public static class ConfigService
         }
     }
 
-    private static void TryRestore(AppConfig cfg, string configDir)
+    /// <summary>导出等场景的保护路径检查：不得覆盖程序配置、旧备份或其临时文件。</summary>
+    public static bool IsProtectedPath(string path)
     {
         try
         {
-            Save(cfg, configDir);
-        }
-        catch (Exception ex)
-        {
-            // 恢复写入失败：保留原备份，下次启动仍可从备份读出；日志仅记录异常类型
-            DiagLog.Log("config_restore", errorCode: ex.GetType().Name);
-        }
-    }
-
-    private static AppConfig? TryLoadFile(string file)
-    {
-        if (!File.Exists(file)) return null;
-        try
-        {
-            var json = Dpapi.Unprotect(File.ReadAllBytes(file));
-            return JsonSerializer.Deserialize<AppConfig>(json);
+            var full = Path.GetFullPath(path);
+            var dirs = new[] { AppPaths.ConfigDir, AppPaths.AppDataDir };
+            var names = new[] { ConfigFileName, BackupFileName, TempFileName, BackupFileName + ".tmp" };
+            foreach (var dir in dirs)
+            {
+                foreach (var name in names)
+                {
+                    try
+                    {
+                        if (string.Equals(full, Path.GetFullPath(Path.Combine(dir, name)), StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                    catch { /* 路径格式无效时忽略该项 */ }
+                }
+            }
+            return false;
         }
         catch
         {
-            return null; // 损坏则尝试下一个候选
+            return false;
+        }
+    }
+
+    /// <summary>读取并校验单个配置文件的原始字节/JSON，供导入恢复与内部读取复用。</summary>
+    internal static ConfigLoadResult ReadFileAsResult(string path)
+    {
+        if (!File.Exists(path))
+            return new ConfigLoadResult { Status = ConfigLoadStatus.Missing };
+
+        AppConfig? cfg;
+        try
+        {
+            var json = Dpapi.Unprotect(File.ReadAllBytes(path));
+            cfg = JsonSerializer.Deserialize<AppConfig>(json);
+        }
+        catch
+        {
+            return new ConfigLoadResult { Status = ConfigLoadStatus.Corrupt, Error = "配置文件损坏或无法解密" };
+        }
+
+        if (cfg == null)
+            return new ConfigLoadResult { Status = ConfigLoadStatus.Corrupt, Error = "配置文件内容为空或格式无效" };
+
+        var norm = ConfigMigration.Normalize(cfg);
+        if (!norm.Ok)
+            return new ConfigLoadResult { Status = ConfigLoadStatus.Unsupported, Error = norm.Error };
+
+        return new ConfigLoadResult { Status = ConfigLoadStatus.Ok, Config = norm.Config, Migrated = norm.Migrated };
+    }
+
+    internal static bool VerifyBytes(byte[] dpapiProtectedBytes)
+    {
+        try
+        {
+            var json = Dpapi.Unprotect(dpapiProtectedBytes);
+            var cfg = JsonSerializer.Deserialize<AppConfig>(json);
+            return cfg != null && ConfigMigration.Normalize(cfg).Ok;
+        }
+        catch
+        {
+            return false;
         }
     }
 
