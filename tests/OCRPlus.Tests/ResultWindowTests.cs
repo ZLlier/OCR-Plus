@@ -100,10 +100,11 @@ public class ResultWindowTests
                     var originalBtn = (Button)w.FindName("OriginalBtn");
                     var mergeBtn = (Button)w.FindName("MergeBtn");
 
-                    // 默认显示原文；元数据展示实际服务商·产品、耗时、字数和备用切换说明
+                    // 默认显示原文；底部只显示耗时与字数（按用户要求不显示服务商/产品），备用切换说明仍保留
                     Assert.Equal(original, box.Text);
                     Assert.False(box.IsReadOnly);
-                    Assert.Contains("百度智能云 · 通用文字识别（标准版）", meta.Text);
+                    Assert.DoesNotContain("百度智能云", meta.Text);
+                    Assert.DoesNotContain("通用文字识别", meta.Text);
                     Assert.Contains("328 ms", meta.Text);
                     Assert.Contains($"{original.Length} 字", meta.Text);
                     Assert.Equal(Visibility.Visible, fallback.Visibility);

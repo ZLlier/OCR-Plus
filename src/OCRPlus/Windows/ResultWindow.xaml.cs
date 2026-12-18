@@ -101,7 +101,6 @@ public partial class ResultWindow : Window
     private string _originalText = "";
     private string _draftText = "";
     private int _draftCaret;
-    private string? _providerDisplayName;
     private long _durationMs;
     private string? _fallbackNotice;
     private string _lastObservedText = "";
@@ -141,7 +140,6 @@ public partial class ResultWindow : Window
         _originalText = text ?? "";
         _draftText = _originalText;
         _draftCaret = 0;
-        _providerDisplayName = info?.ProviderDisplayName;
         _durationMs = info?.DurationMs ?? 0;
         _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
         _retryAction = null;
@@ -178,7 +176,6 @@ public partial class ResultWindow : Window
         _previewing = false;
         _originalText = message ?? "";
         _draftText = _originalText;
-        _providerDisplayName = info?.ProviderDisplayName;
         _durationMs = info?.DurationMs ?? 0;
         _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
         _retryAction = retryAction;
@@ -256,15 +253,8 @@ public partial class ResultWindow : Window
 
     private void UpdateMeta()
     {
-        string meta = "";
-        if (!string.IsNullOrEmpty(_providerDisplayName))
-            meta = $"{_providerDisplayName} · {_durationMs} ms";
-        if (!_messageMode && !string.IsNullOrEmpty(_providerDisplayName))
-            meta += $" · {CurrentText.Length} 字";
-        else if (!_messageMode && string.IsNullOrEmpty(_providerDisplayName))
-            meta = $"{CurrentText.Length} 字";
-        if (_messageMode && _durationMs > 0 && !string.IsNullOrEmpty(_providerDisplayName))
-            meta = $"{_providerDisplayName} · {_durationMs} ms";
+        // 按用户要求：结果窗不显示服务商/产品名称，仅显示耗时与字数；消息模式不显示元数据
+        string meta = _messageMode ? "" : $"{_durationMs} ms · {CurrentText.Length} 字";
         MetaText.Text = meta;
         MetaText.Visibility = string.IsNullOrEmpty(meta) ? Visibility.Collapsed : Visibility.Visible;
         FallbackText.Text = _fallbackNotice ?? "";
