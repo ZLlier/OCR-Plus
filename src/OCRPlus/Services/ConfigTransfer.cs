@@ -696,7 +696,7 @@ public static class ConfigTransfer
 
     // ---------- 摘要辅助 ----------
 
-    private static string OcrText(AppConfig c) => OcrProfileCatalog.DisplayName(c.Ocr.DefaultProfileId);
+    private static string OcrText(AppConfig c) => OcrProfileCatalog.FullDisplayName(c.Ocr.DefaultProfileId);
 
     private static string ProviderText(string provider) =>
         OcrProfileCatalog.NormalizeProvider(provider) switch
@@ -707,12 +707,12 @@ public static class ConfigTransfer
         };
 
     private static string ProfileOrInherit(string id) =>
-        string.IsNullOrWhiteSpace(id) ? "继承默认" : OcrProfileCatalog.DisplayName(id);
+        string.IsNullOrWhiteSpace(id) ? "继承默认" : OcrProfileCatalog.FullDisplayName(id);
 
     private static string FallbackText(AppConfig c)
     {
         if (!c.Ocr.EnableFallback || string.IsNullOrWhiteSpace(c.Ocr.FallbackProfileId)) return "关闭";
-        return OcrProfileCatalog.DisplayName(c.Ocr.FallbackProfileId) + "（已启用）";
+        return OcrProfileCatalog.FullDisplayName(c.Ocr.FallbackProfileId) + "（已启用）";
     }
 
     private static string OnOff(bool b) => b ? "开" : "关";

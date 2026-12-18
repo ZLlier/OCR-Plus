@@ -72,12 +72,18 @@ internal static class TencentCloudClient
         }
         using var parsed = doc;
         var root = parsed.RootElement;
-        if (root.TryGetProperty("Response", out var response))
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("Response", out var response))
         {
+            if (response.ValueKind != JsonValueKind.Object)
+                throw new ProviderException("invalid_response", "腾讯云返回 Response 格式异常");
             if (response.TryGetProperty("Error", out var error))
             {
-                var code = error.TryGetProperty("Code", out var c) ? c.GetString() ?? "?" : "?";
-                var message = error.TryGetProperty("Message", out var m) ? m.GetString() ?? "?" : "?";
+                if (error.ValueKind != JsonValueKind.Object)
+                    throw new ProviderException("invalid_response", "腾讯云返回 Error 格式异常");
+                var code = error.TryGetProperty("Code", out var c) && c.ValueKind == JsonValueKind.String
+                    ? c.GetString() ?? "?" : "?";
+                var message = error.TryGetProperty("Message", out var m) && m.ValueKind == JsonValueKind.String
+                    ? m.GetString() ?? "?" : "?";
                 throw new ProviderException(code, $"腾讯云{service}错误 [{code}]：{message}");
             }
             return response.Clone();

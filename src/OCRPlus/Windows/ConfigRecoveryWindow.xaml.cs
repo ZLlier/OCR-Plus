@@ -86,7 +86,7 @@ public partial class ConfigRecoveryWindow : Window
 
     private static string DescribeConfig(AppConfig cfg)
     {
-        string ocr = OcrProfileCatalog.DisplayName(cfg.Ocr.DefaultProfileId);
+        string ocr = OcrProfileCatalog.FullDisplayName(cfg.Ocr.DefaultProfileId);
         string translate = cfg.TranslateProvider == "Tencent" ? "腾讯云翻译" : "百度翻译";
         return $"OCR={ocr}；翻译={translate}；截图={cfg.Hotkeys.ScreenshotOcr}";
     }

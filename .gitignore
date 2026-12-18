@@ -11,6 +11,7 @@ config.json.bak
 config.json.tmp
 config.json.bak.tmp
 *.ocrp
+OCRPlus-settings.json
 crash.log
 
 # Local editor / tooling files

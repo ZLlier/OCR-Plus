@@ -11,10 +11,10 @@ public static class ProviderFactory
     public static IOcrProvider CreateOcrProvider(Services.AppConfig cfg)
     {
         string profileId = ResolveOcrProfileId(cfg);
-        if (!OcrProfileCatalog.TryGetProvider(profileId, out string provider))
+        if (!OcrProfileCatalog.TryGet(profileId, out var endpoint))
             throw new InvalidOperationException($"不支持的 OCR 接口配置：{profileId}");
 
-        bool tencent = provider == "Tencent";
+        bool tencent = endpoint.Provider == "Tencent";
         string key = profileId + "\u0000" + (tencent
             ? "Tencent\u0000" + cfg.Tencent.SecretId + "\u0000" + cfg.Tencent.SecretKey
             : "Baidu\u0000" + cfg.Baidu.OcrApiKey + "\u0000" + cfg.Baidu.OcrSecretKey);
@@ -23,8 +23,8 @@ public static class ProviderFactory
         {
             if (_ocrCache is { } cached && cached.Key == key) return cached.Provider;
             IOcrProvider ocrProvider = tencent
-                ? new TencentOcrProvider(cfg.Tencent)
-                : new BaiduOcrProvider(cfg.Baidu);
+                ? new TencentOcrProvider(cfg.Tencent, endpoint)
+                : new BaiduOcrProvider(cfg.Baidu, endpoint);
             _ocrCache = (key, ocrProvider);
             return ocrProvider;
         }

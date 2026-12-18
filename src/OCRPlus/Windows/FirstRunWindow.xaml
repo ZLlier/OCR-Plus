@@ -24,7 +24,7 @@
         </UniformGrid>
 
         <TextBlock Text="第二步：填写 Key 并测试" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,0"/>
-        <TextBlock Text="把申请到的 Key 填入设置页，点击「测试连接」确认可用后即可开始使用。"
+        <TextBlock Text="把申请到的 Key 填入设置页，OCR 选择服务商与产品后，可先点「验证凭据」检查 Key；再点「测试此接口」（可能计费）测试通过后保存。"
                    Foreground="#666" FontSize="12" Margin="0,4,0,12" TextWrapping="Wrap"/>
 
         <Button Content="去设置填写 Key" Style="{StaticResource PrimaryButton}" Height="42" FontSize="14"

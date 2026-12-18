@@ -157,7 +157,12 @@ public sealed class AppController : IDisposable
     public bool ReplaceConfig(AppConfig cfg, out string error)
     {
         bool ok = TryApplySettings(cfg, out error);
-        if (ok) ProviderFactory.ResetCache();
+        if (ok)
+        {
+            ProviderFactory.ResetCache();
+            // 导入配置不继承本机之前的接口测试状态
+            OcrTestStatusStore.Clear();
+        }
         return ok;
     }
 

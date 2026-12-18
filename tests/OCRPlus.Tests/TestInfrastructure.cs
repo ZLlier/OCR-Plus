@@ -68,8 +68,13 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
 internal sealed class FakeOcrProvider : IOcrProvider
 {
     public string Name { get; set; } = "fake-ocr";
+    public string ProfileId { get; set; } = OcrProfileCatalog.BaiduGeneralBasic;
     public Func<byte[], CancellationToken, Task<string>> Handler { get; set; } = (_, _) => Task.FromResult("");
+    public Func<CancellationToken, Task<string>> ValidateHandler { get; set; } = _ => Task.FromResult("凭据有效");
+    public Func<byte[], CancellationToken, Task<string>> TestHandler { get; set; } = (_, _) => Task.FromResult("接口测试通过");
     public int Calls;
+    public int ValidateCalls;
+    public int TestCalls;
     public List<CancellationToken> Tokens { get; } = new();
 
     public Task<string> RecognizeAsync(byte[] imagePng, CancellationToken ct)
@@ -79,7 +84,17 @@ internal sealed class FakeOcrProvider : IOcrProvider
         return Handler(imagePng, ct);
     }
 
-    public Task<string> TestAsync(CancellationToken ct) => Task.FromResult("ok");
+    public Task<string> ValidateCredentialsAsync(CancellationToken ct)
+    {
+        Interlocked.Increment(ref ValidateCalls);
+        return ValidateHandler(ct);
+    }
+
+    public Task<string> TestProfileAsync(byte[] sampleImagePng, CancellationToken ct)
+    {
+        Interlocked.Increment(ref TestCalls);
+        return TestHandler(sampleImagePng, ct);
+    }
 }
 
 internal sealed class FakeTranslateProvider : ITranslateProvider

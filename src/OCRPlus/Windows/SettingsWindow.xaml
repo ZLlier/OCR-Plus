@@ -19,30 +19,53 @@
                 <!-- 百度 -->
                 <StackPanel x:Name="BaiduOcrPanel" Margin="0,10,0,0">
                     <TextBlock Text="百度智能云 · 文字识别：API Key" FontSize="12" Foreground="#666"/>
-                    <PasswordBox x:Name="BaiduOcrAk" Height="28" Margin="0,4,0,0"/>
+                    <PasswordBox x:Name="BaiduOcrAk" Height="28" Margin="0,4,0,0" PasswordChanged="OcrKey_PasswordChanged"/>
                     <TextBlock Text="Secret Key" FontSize="12" Foreground="#666" Margin="0,8,0,0"/>
-                    <PasswordBox x:Name="BaiduOcrSk" Height="28" Margin="0,4,0,0"/>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock x:Name="BaiduOcrStatus" VerticalAlignment="Center" Foreground="#888" FontSize="12"/>
-                        <Button DockPanel.Dock="Right" Content="测试连接" Style="{StaticResource FlatButton}"
-                                Click="TestBaiduOcr_Click" Background="#EEE"/>
-                    </DockPanel>
+                    <PasswordBox x:Name="BaiduOcrSk" Height="28" Margin="0,4,0,0" PasswordChanged="OcrKey_PasswordChanged"/>
                 </StackPanel>
 
                 <!-- 腾讯 -->
                 <StackPanel x:Name="TencentOcrPanel" Margin="0,10,0,0" Visibility="Collapsed">
                     <TextBlock Text="腾讯云 · 文字识别：SecretId" FontSize="12" Foreground="#666"/>
-                    <PasswordBox x:Name="TencentSid" Height="28" Margin="0,4,0,0"/>
+                    <PasswordBox x:Name="TencentSid" Height="28" Margin="0,4,0,0" PasswordChanged="OcrKey_PasswordChanged"/>
                     <TextBlock Text="SecretKey" FontSize="12" Foreground="#666" Margin="0,8,0,0"/>
-                    <PasswordBox x:Name="TencentSk" Height="28" Margin="0,4,0,0"/>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock x:Name="TencentOcrStatus" VerticalAlignment="Center" Foreground="#888" FontSize="12"/>
-                        <Button DockPanel.Dock="Right" Content="测试连接" Style="{StaticResource FlatButton}"
-                                Click="TestTencentOcr_Click" Background="#EEE"/>
-                    </DockPanel>
-                    <TextBlock Text="提示：腾讯云 OCR 与机器翻译共用同一套 SecretId / SecretKey，在此填写即可。" 
+                    <PasswordBox x:Name="TencentSk" Height="28" Margin="0,4,0,0" PasswordChanged="OcrKey_PasswordChanged"/>
+                    <TextBlock Text="提示：腾讯云 OCR 与机器翻译共用同一套 SecretId / SecretKey，在此填写即可。"
                                FontSize="11" Foreground="#999" Margin="0,8,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
+
+                <!-- 产品接口 -->
+                <DockPanel Margin="0,12,0,0">
+                    <TextBlock Text="产品接口" VerticalAlignment="Center" FontSize="13"/>
+                    <ComboBox x:Name="OcrProductCb" DockPanel.Dock="Right" Width="230" Height="28"
+                              DisplayMemberPath="DisplayName" SelectionChanged="OcrProductCb_SelectionChanged"/>
+                </DockPanel>
+
+                <Border Background="#F8FAFC" BorderBrush="#E4E7EC" BorderThickness="1" CornerRadius="6"
+                        Padding="10" Margin="0,8,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="OcrProductInfoText" FontSize="12" Foreground="#555" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="OcrBillingBtn" Content="计费说明" Style="{StaticResource FlatButton}"
+                                    Background="#EEE" Padding="10,3" Click="OcrBillingBtn_Click"
+                                    ToolTip="打开官方计费说明"/>
+                            <Button x:Name="OcrDocBtn" Content="产品文档" Style="{StaticResource FlatButton}"
+                                    Background="#EEE" Padding="10,3" Margin="8,0,0,0" Click="OcrDocBtn_Click"
+                                    ToolTip="打开官方产品文档"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button x:Name="ValidateOcrBtn" Content="验证凭据" Style="{StaticResource FlatButton}"
+                            Background="#EEE" Height="30" Click="ValidateOcr_Click"
+                            ToolTip="仅验证凭据有效性，不执行识别"/>
+                    <Button x:Name="TestOcrProfileBtn" Content="测试此接口" Style="{StaticResource FlatButton}"
+                            Background="#EEE" Height="30" Margin="8,0,0,0" Click="TestOcrProfile_Click"
+                            ToolTip="使用内置文字样图实际调用所选产品，可能计费"/>
+                </StackPanel>
+                <TextBlock x:Name="OcrActionStatus" Margin="0,8,0,0" FontSize="12" Foreground="#888" TextWrapping="Wrap"/>
+                <TextBlock x:Name="OcrLastTestText" Margin="0,4,0,0" FontSize="12" Foreground="#888" TextWrapping="Wrap"/>
             </StackPanel>
         </GroupBox>
 

@@ -2,12 +2,13 @@ using System.Text.Json;
 
 namespace OCRPlus.Providers;
 
-/// <summary>百度智能云 OCR（通用文字识别标准版）。</summary>
+/// <summary>百度智能云 OCR（按内置接口目录选择产品；请求参数按产品白名单生成）。</summary>
 public sealed class BaiduOcrProvider : IOcrProvider
 {
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient _http;
     private readonly Services.BaiduKeys _keys;
+    private readonly OcrEndpointDefinition _endpoint;
 
     // ---- 鉴权状态：同一份凭据复用；并发首次请求共享一次刷新 ----
     private static readonly object AuthGate = new();
@@ -17,16 +18,25 @@ public sealed class BaiduOcrProvider : IOcrProvider
     private static Task<string>? _authRefresh;
 
     public BaiduOcrProvider(Services.BaiduKeys keys, HttpClient? http = null)
+        : this(keys, OcrProfileCatalog.GetRequired(OcrProfileCatalog.BaiduGeneralBasic), http)
+    {
+    }
+
+    public BaiduOcrProvider(Services.BaiduKeys keys, OcrEndpointDefinition endpoint, HttpClient? http = null)
     {
         _keys = keys;
+        _endpoint = endpoint;
         _http = http ?? SharedHttp;
     }
 
     public string Name => "百度智能云";
+    public string ProfileId => _endpoint.Id;
 
     public async Task<string> RecognizeAsync(byte[] imagePng, CancellationToken ct)
     {
         EnsureKeys();
+        if (!_endpoint.AllowedParams.Contains("image", StringComparer.Ordinal))
+            throw new ProviderException("invalid_endpoint", $"接口 {_endpoint.Id} 未允许 image 参数");
         string key = CredentialKey(_keys);
         string token = await GetTokenAsync(key, forceRefresh: false, failedToken: null, ct);
 
@@ -46,27 +56,50 @@ public sealed class BaiduOcrProvider : IOcrProvider
         }
     }
 
-    public async Task<string> TestAsync(CancellationToken ct)
+    /// <summary>验证凭据：仅获取 OAuth 令牌，不执行识别（不计费、不标记接口测试通过）。</summary>
+    public async Task<string> ValidateCredentialsAsync(CancellationToken ct)
     {
         EnsureKeys();
         await GetTokenAsync(CredentialKey(_keys), forceRefresh: false, failedToken: null, ct);
-        return "鉴权成功";
+        return "凭据有效";
     }
 
-    /// <summary>统一的 OCR 请求与解析逻辑。</summary>
+    /// <summary>测试此接口：使用有效的内置文字样图实际调用所选产品，要求返回非空识别文本（可能计费）。</summary>
+    public async Task<string> TestProfileAsync(byte[] sampleImagePng, CancellationToken ct)
+    {
+        EnsureKeys();
+        EnsureValidSample(sampleImagePng);
+        string text = await RecognizeAsync(sampleImagePng, ct);
+        if (string.IsNullOrWhiteSpace(text) || !text.Any(char.IsLetterOrDigit))
+            throw new ProviderException("empty_result", "接口返回空结果，未通过测试");
+        return $"接口测试通过（识别返回 {text.Length} 字）";
+    }
+
+    private static void EnsureValidSample(byte[]? sample)
+    {
+        // 必须是完整有效的 PNG 样图（防止用不完整/无效图片误判通过）
+        if (!Services.OcrTestSample.IsValidPng(sample))
+            throw new ProviderException("invalid_sample", "内置文字样图无效或不完整");
+    }
+
+    /// <summary>统一的 OCR 请求与解析逻辑；参数按接口目录白名单过滤，路径使用目录中定义的端点。</summary>
     private async Task<(string? Text, string? ErrorCode, string? ErrorMessage)> RequestOcrAsync(
         byte[] imagePng, string token, CancellationToken ct)
     {
-        var form = new Dictionary<string, string>
+        var candidates = new Dictionary<string, string>
         {
             ["image"] = Convert.ToBase64String(imagePng),
             ["language_type"] = "CHN_ENG",
             ["detect_direction"] = "true",
             ["paragraph"] = "false",
         };
+        var form = FilterAllowed(candidates);
+        if (!form.ContainsKey("image"))
+            throw new ProviderException("invalid_endpoint", $"接口 {_endpoint.Id} 未允许 image 参数");
+
         using var content = new FormUrlEncodedContent(form);
         using var resp = await _http.PostAsync(
-            $"https://aip.baidubce.com/rest/2.0/ocr/v1/general_basic?access_token={Uri.EscapeDataString(token)}",
+            $"https://aip.baidubce.com{_endpoint.Endpoint}?access_token={Uri.EscapeDataString(token)}",
             content, ct);
         var json = await resp.Content.ReadAsStringAsync(ct);
 
@@ -83,20 +116,44 @@ public sealed class BaiduOcrProvider : IOcrProvider
         using (doc)
         {
             var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new ProviderException("invalid_response", "百度OCR返回无效响应（不是 JSON 对象）");
             if (root.TryGetProperty("error_code", out var ec))
             {
-                string code = ec.ValueKind == JsonValueKind.Number ? ec.GetInt32().ToString() : ec.ToString();
-                string msg = root.TryGetProperty("error_msg", out var m) ? m.GetString() ?? "" : "";
+                string code = ec.ValueKind == JsonValueKind.Number && ec.TryGetInt32(out int n)
+                    ? n.ToString() : ec.GetRawText();
+                string msg = root.TryGetProperty("error_msg", out var m) && m.ValueKind == JsonValueKind.String
+                    ? m.GetString() ?? "" : "";
                 return (null, code, msg);
             }
-            if (!root.TryGetProperty("words_result", out var words))
+            if (!root.TryGetProperty("words_result", out var words) || words.ValueKind != JsonValueKind.Array)
                 throw new ProviderException("invalid_response", "百度OCR返回缺少 words_result");
 
-            var lines = words.EnumerateArray()
-                .Select(x => x.TryGetProperty("words", out var w) ? w.GetString() : null)
-                .Where(s => !string.IsNullOrEmpty(s));
+            // 含位置接口返回 location 等额外字段；首版只统一输出可编辑纯文本
+            var lines = new List<string>();
+            foreach (var item in words.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                    throw new ProviderException("invalid_response", "百度OCR返回 words_result 格式异常");
+                if (!item.TryGetProperty("words", out var w) || w.ValueKind == JsonValueKind.Null) continue;
+                if (w.ValueKind != JsonValueKind.String)
+                    throw new ProviderException("invalid_response", "百度OCR返回 words 字段格式异常");
+                string? s = w.GetString();
+                if (!string.IsNullOrEmpty(s)) lines.Add(s);
+            }
             return (string.Join("\n", lines), null, null);
         }
+    }
+
+    private Dictionary<string, string> FilterAllowed(Dictionary<string, string> candidates)
+    {
+        var allowed = new HashSet<string>(_endpoint.AllowedParams, StringComparer.Ordinal);
+        var result = new Dictionary<string, string>();
+        foreach (var kv in candidates)
+        {
+            if (allowed.Contains(kv.Key)) result[kv.Key] = kv.Value;
+        }
+        return result;
     }
 
     private async Task<string> GetTokenAsync(string key, bool forceRefresh, string? failedToken, CancellationToken ct)
@@ -165,15 +222,19 @@ public sealed class BaiduOcrProvider : IOcrProvider
         using (doc)
         {
             var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new ProviderException("invalid_response", "百度鉴权返回无效响应");
             if (root.TryGetProperty("error", out var err))
             {
-                var errCode = err.GetString() ?? "auth_error";
+                var errCode = err.ValueKind == JsonValueKind.String ? err.GetString() ?? "auth_error" : err.GetRawText();
                 throw new ProviderException(errCode, $"百度鉴权失败：{errCode}");
             }
-            var token = root.TryGetProperty("access_token", out var t) ? t.GetString() : null;
+            var token = root.TryGetProperty("access_token", out var t) && t.ValueKind == JsonValueKind.String
+                ? t.GetString() : null;
             if (string.IsNullOrEmpty(token))
                 throw new ProviderException("auth_error", "百度鉴权失败：响应缺少 access_token");
-            int expiresIn = root.TryGetProperty("expires_in", out var e) ? e.GetInt32() : 0;
+            int expiresIn = root.TryGetProperty("expires_in", out var e) && e.ValueKind == JsonValueKind.Number
+                ? (e.TryGetInt32(out int seconds) ? seconds : 0) : 0;
 
             lock (AuthGate)
             {
