@@ -276,3 +276,102 @@ dotnet test OCRPlus.sln -c Release
    - 本轮未修改/读取用户真实 `publish/config.json` 或根目录 `OCRPlus-settings.json`；它们保持原样。
    - 若用户在 v1.3.1 中保存了 R2 新选产品（如 `tencent.general-accurate`），回退到 v1.3.0 时旧版不认识这些产品 ID：先在 v1.3.1 设置中切回默认产品（百度“通用文字识别（标准版）”或腾讯“通用印刷体识别”）并保存，或先手动导出配置/备份 `config.json`；如旧版仍无法读取，可在备份后让旧版启动恢复窗口重置配置，再导入旧配置备份。仅使用默认接口的配置可直接被 v1.3.0 读取（`ConfigVersion` 仍为 2）。
    - 测试状态从不落盘，无需清理；回退/重启后自然清空。
+
+---
+
+## 四、v1.4.0（R3 + F1 + F2 + 窗口交互）
+
+- 执行日期：2026-12-18
+- 执行基线：v1.3.1 R2 提交 `bfb6041`
+- 目标版本：v1.4.0，范围按 `OCRPlus-迭代需求.md`：**R3 分场景选择与可选备用接口、F1 智能合并换行、F2 截图直接翻译**，以及第 7 节随 v1.4.0 交付的结果窗布局/快捷键、翻译窗预览、延迟识别进度与失败反馈；未提前实现 F3、F4、F5。
+- 交付结论：代码、文档、自动化测试、隔离目录构建与 UI 冒烟已完成；未执行正式发布，`publish/` 仍为 v1.2.9 未动。
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 工作包 | R3 + F1 + F2 + 第 7 节 v1.4.0 交互；完成全部对应验收条目（真实账号/真实慢请求/多显示器等真机项明确列为未验证，见第 4 节） |
+| R3 分场景/备用 | 默认/截图/剪贴板场景解析（场景空=继承默认）；备用关闭/启用/同主接口跳过；请求开始固定场景、主/备接口与配置快照；允许清单仅含已核实的硬额度/配额错误码；主接口允许错误切一次、备用失败立即结束、取消/超时/空结果/参数/鉴权/权限/限频/账号欠费/网络/响应异常不切换；跨服务商再次上传确认与费用提示；实际服务商/产品及切换原因展示；日志按接口 ID 与鉴权/测试/识别分开统计；保存门禁覆盖默认/场景/备用接口与对应凭据 |
+| F1 合并换行 | 结果窗新增原文只读预览/返回编辑、合并换行、撤销合并；中文行内拼接、英文单词补空格；保留空行/列表/标题/引用/表格/代码块/句末边界；无法判断与 CRLF 边界保留；合并为可撤销编辑，后续用户编辑按顺序撤销不覆盖；重复合并幂等；自动复制仍用 OCR 原文 |
+| F2 截图翻译 | 新增可配置动作/热键 `Shift+F4`（设置可改键/留空禁用，托盘菜单始终可用，启动热键冲突宽松跳过仅禁用该项）；复用框选、OCR 与翻译窗；成功且非空才打开翻译窗并传完整原文；不自动写剪贴板；取消框选不调用 OCR；空结果/OCR 失败不调用翻译；翻译失败保留可复制原文并只重试翻译；普通截图自动复制行为不变 |
+| 窗口交互 | 结果窗自适应布局、服务商/耗时/字数、复制突出、Ctrl+Enter/Ctrl+T/Esc/Ctrl+Z/Ctrl+Y 与 IME 优先、Enter/Ctrl+C 保留；翻译窗原文总字数、>100 字展开/收起（只影响预览）、复制原文、重试翻译；延迟进度提示（300ms/2s/8s 阶段、取消/重试、不抢焦点、可关闭设置默认关闭）；失败/超时可重试、缺少配置可打开设置；重试复用内存图片、关闭释放 |
+| 未纳入 | F3 固定区域重复识别、F4 OCR 历史、F5a/F5b 离线 OCR 等后续版本功能 |
+
+### 2. 变更清单与行为说明
+
+#### 2.1 文件清单
+
+新增：
+
+- `src/OCRPlus/Services/OcrProfileResolver.cs`：`OcrScene`/`OcrRoute` 解析、有效主接口集合、跨服务商备用判断、`OcrFallbackPolicy` 允许清单（附官方错误码核验日期 2026-12-18）。
+- `src/OCRPlus/Services/TextProcessingService.cs`：F1 纯文本合并逻辑（不改写 OCR 原文）。
+- `src/OCRPlus/Services/OcrProgressController.cs`：进度阶段阈值（300/2000/8000ms）、单次请求独立会话、取消/重试报告、旧任务隔离。
+- `src/OCRPlus/Windows/OcrProgressWindow.xaml(.cs)`：延迟进度小窗（无焦点，基础/详情/长耗时阶段，取消/重试按钮）。
+- `tests/OCRPlus.Tests/` 新增：`TextProcessingServiceTests.cs`、`OcrFallbackTests.cs`、`OcrProgressTests.cs`、`ResultWindowTests.cs`、`TranslateWindowTests.cs`、`V140ConfigAndPolicyTests.cs`、`V140DiagStatsTests.cs`。
+
+修改：
+
+- `src/OCRPlus/OCRPlus.csproj`：版本 `1.3.1` → `1.4.0`。
+- `src/OCRPlus/AppController.cs`：R3 场景路由/备用调用与元数据传递；F2 截图翻译入口、托盘与热键（4 项绑定）；进度会话与重试/取消；失败结果窗重试/打开设置；请求快照与在途隔离；导入清空测试状态。
+- `src/OCRPlus/Providers/ProviderFactory.cs`：新增按指定内置产品 ID 创建 OCR 服务商的重载。
+- `src/OCRPlus/Providers/BaiduOcrProvider.cs` / `TencentOcrProvider.cs`：缺少凭据统一抛 `ProviderException("missing_config")`；测试接口/凭据验证/鉴权日志统计（`ocr_auth`/`ocr_test`，含接口 ID 与耗时/错误码，无正文/密钥）；百度令牌刷新日志。
+- `src/OCRPlus/Services/OcrService.cs`：`OcrInvocation`/`OcrFallbackInfo`、备用单次切换与允许清单、取消/超时/替代检查、备用结果元数据（实际接口/产品、主接口错误码、切换说明、尝试次数）、逐次识别日志（op=ocr + iface）。
+- `src/OCRPlus/Services/AppConfig.cs`：新增 `Hotkeys.ScreenshotTranslate`（默认 `Shift+F4`）与 `ShowProgressHint`（默认关闭），`Clone` 同步。
+- `src/OCRPlus/Services/ConfigMigration.cs`：新热键 null 防御；保留既有 v2 校验（场景/备用 ID 与互斥规则）。
+- `src/OCRPlus/Services/ConfigTransfer.cs`：新热键/进度设置导入导出/PrepareApply 同步；缺失凭据检查覆盖场景/备用服务商；跨服务商备用判断按所有场景有效主接口；导入摘要新增截图翻译热键、进度提示、备用接收方/额外费用提示。
+- `src/OCRPlus/Services/OcrTestStatusStore.cs`：保存门禁扩展到截图/剪贴板场景接口与已启用备用接口（ID 或对应凭据变化需测试通过）。
+- `src/OCRPlus/Services/DiagLog.cs`：新增接口 ID 字段；操作类型区分 `ocr_auth`/`ocr_test`/`ocr` 等，仅元数据。
+- `src/OCRPlus/Services/TrayService.cs`：托盘新增“截图翻译（Shift+F4）”入口。
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：场景接口/备用接口控件、默认继承与提示、测试门禁/跨服务商/费用确认、截图翻译热键框、进度提示开关、新字段草稿/保存/导入/重置、更新日志。
+- `src/OCRPlus/Windows/ResultWindow.xaml(.cs)`：新布局（标题/原文预览/合并换行/撤销合并/正文/服务商·耗时·字数+切换说明/翻译·搜索·复制/失败重试·打开设置）；`ResultEditHistory` 编辑与合并统一撤销顺序；可见全文复制/搜索/翻译；快捷键解析与 IME 优先。
+- `src/OCRPlus/Windows/TranslateWindow.xaml(.cs)`：原文总字数、>100 字展开/收起（全文复制/翻译）、`复制原文`、失败 `重试翻译`（仅重试翻译）、OCR 来源与备用切换说明、自适应高度测量；内部可注入翻译 provider 便于测试。
+- `src/OCRPlus/Windows/ScreenshotOverlayWindow.xaml`：补充窗口标题便于可访问性/自动化（几何逻辑未改）。
+- `README.md`、`docs/ocr-provider-catalog.md`：v1.4.0 功能、热键、备用允许清单/官方错误码来源、默认设置、升级说明与目录结构。
+- 测试更新：`TestInfrastructure.cs`（`TestClipboardBackend`/EnsureApp）、R2 provider 缺凭据断言、ConfigTransfer 跨服务商断言、HotkeyTests 新动作冲突、OcrTestStatusStore 场景门禁。
+
+#### 2.2 行为变化
+
+1. **R3 路由/备用**：默认/截图/剪贴板接口由配置解析：截图接口用于 F4、Shift+F4 截图翻译（及后续固定区域重复识别），剪贴板接口用于剪贴板图片识别；场景留空继承默认。备用仅在主动启用、与当前主接口不同且主接口返回允许清单错误时触发一次；切换前再次检查取消/超时/替代。请求使用开始时配置快照与预创建的主/备 provider，之后改设置不影响在途请求。
+2. **备用允许清单**（核验 2026-12-18）：百度 `17`/`19`/`216604`；腾讯云 `FailedOperation.ResourcePackExhausted`/`FailedOperation.CountLimitError`/`LimitExceeded`/`ResourceUnavailable.ResourcePackageRunOut`。其它错误（含 `18` QPS、`4` 集群容量、`6` 权限、`110/111` 由百度适配器内部刷新重试、腾讯 `RequestLimitExceeded*`、未开通、账号欠费、`ResourceInsufficient` 等）不切换。不承诺免费额度用尽即切换，调用次数不能替代账单。
+3. **费用/跨服务商确认**：设置保存启用/变更备用前展示接收方产品与额外费用提示；跨服务商需明确同意再次上传。导入摘要展示接收方与费用提示；未经本机确认的跨服务商备用保持关闭。
+4. **F1**：结果窗默认显示可编辑原文；`原文` 只读预览初始 OCR 原文、再点 `返回编辑` 恢复草稿；`合并换行` 按保守规则合并；`撤销合并`/Ctrl+Z 与用户编辑统一按顺序撤销（合并后编辑先撤编辑再撤合并），不做覆盖式快照回滚；自动复制仍使用原始 OCR 文本。
+5. **F2**：截图翻译成功且非空 → 只打开翻译窗，传递完整 OCR 原文，不自动写剪贴板；失败/空结果走结果失败窗，不调用翻译；翻译失败保留完整原文（复制原文），重试只调用翻译。
+6. **进度/失败反馈**：`ShowProgressHint` 默认关闭以延续静默使用习惯；开启后 <300ms 不显示、300ms–<2s 基础提示、2s–<8s 显示实际产品/已用时间/取消、≥8s 显示长耗时提示并允许取消/重试；每个请求独立会话，旧任务计时器/结果不会清除新提示；成功/取消/被替代立即移除；自动复制成功仍静默。失败/超时在结果窗展示原因，可重试复用本次内存图片（用户主动触发，不自动重复计费），`missing_config` 提供打开设置；关闭结果窗释放重试回调/图片引用。
+7. **配置兼容**：`ConfigVersion` 仍为 2（未新增必填字段）；旧配置/旧导出 JSON 缺 `ScreenshotTranslate` 时默认 `Shift+F4`，缺 `ShowProgressHint` 时默认关闭；`Ocr` 场景/备用字段沿用 R1 模型并已纳入保存/导入导出/迁移/摘要；测试状态仍只在本机进程内存。
+8. **日志统计**：`op=ocr_auth`（鉴权/令牌刷新/凭据验证）、`op=ocr_test`（接口测试）、`op=ocr`（每次识别尝试，含备用尝试）附带 `iface=<稳定接口ID>`、耗时、长度（仅长度）、服务商、错误码；不写文本/密钥/原始异常正文。
+
+#### 2.3 配置兼容性
+
+- 旧版 `config.json`（v1/v2）与新字段兼容：不存在的字段用默认值；`ConfigVersion` 不变仍为 2；现有 DPAPI 加密与 C1 导入导出格式不变。
+- 普通/加密 JSON 导出/导入与旧 `.ocrp` 兼容测试全部通过；新字段参与导出、`PrepareApply`、摘要与缺失凭据检查。
+- 回退到 v1.3.1：配置中的 `ScreenshotTranslate`/`ShowProgressHint` 会被旧版忽略；场景/备用字段旧版模型已有但 UI 不暴露且运行时不使用（仅默认接口生效）。
+
+### 3. 验证
+
+- 环境：Windows 10.0.19045 x64；单显示器 1920×1080 @125%；.NET SDK 8.0.424（用户目录）；无真实 API Key，未调用真实云端。
+- 构建命令：`dotnet build OCRPlus.sln -c Release` → **成功，0 错误，3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2、`ClipboardServiceTests.cs` xUnit1031 ×1）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 343 / 失败 0 / 跳过 0**（v1.3.1 基线 256 → 新增/扩展 87 项；全部使用模拟 HTTP/Provider/临时目录/测试剪贴板后端，无真实 Key/云端请求）。
+  - 新增覆盖摘要：TextProcessing 表格/CRLF/重复/边界；OcrFallback 场景继承、跨服务商判断、允许清单、单次切换、备用失败结束、非允许错误不切换、主备相同跳过、取消/替代不切换、日志接口 ID；OcrProgress 阶段阈值 100ms/500ms/3s/9s、延迟/阶段/更新产品/取消/旧会话隔离、进度窗交互与不抢焦点属性；ResultWindow 合并/撤销顺序/重做/预览/可见文本复制/快捷键解析/元数据/失败重试与打开设置；TranslateWindow >100 字计数/展开/全文复制/失败保留/重试只翻译；Config/Policy 新字段迁移与导入导出/备用摘要/门禁/缺失凭据/F2 策略；DiagStats 百度/腾讯 `ocr_auth`/`ocr_test`/`ocr` 分类与接口 ID、无文本密钥；Hotkey 新动作冲突仅禁用该项。
+- 隔离发布：`OCR_run_v140\OCRPlus.exe`（`D:\Mine\Code\Zcode\OCR_run_v140`，146,340,875 字节，SHA-256 前缀 `d3fdd62f1bdd2f3cbe4a40857048576ea1caebd05bdb87cd43b6a9298a89876d`）。
+- 隔离 UI 冒烟：**50 PASS / 0 FAIL**——版本 v1.4.0、截图翻译默认热键 `Shift+F4`、进度提示默认关闭、场景/备用控件与 8 项产品列表、场景未测试门禁、备用启用自动选默认产品/费用提示/未测试门禁/取消后禁用、保存进度设置并解密校验配置持久化、Shift+F4 打开遮罩、Esc 取消不调用服务/不弹窗、Shift+F4 框选无密钥 OCR 失败只出现结果失败窗（不打开翻译窗）且展示缺少配置原因、点击打开设置成功并读取进度开启状态；无 crash.log。
+- 重启/单实例检查：**7 PASS / 0 FAIL**（已有配置重启不弹首导、单实例提示含 v1.4.0 并退出、首实例正常、无 crash.log）。
+- 视觉布局快照（临时渲染未入仓库）：结果窗长文本/备用说明/按钮布局、翻译窗 210 字折叠预览+来源/备用说明+失败重试/复制原文/复制译文按钮布局均可见无裁切。
+- 说明：验证过程中现有 `ClipboardServiceTests` 因本机系统剪贴板瞬时占用偶发失败（重跑通过，本轮未改剪贴板逻辑），记录为环境波动；`publish/` 未触碰，根目录 `OCRPlus-settings.json` 未修改且保持忽略。
+
+### 4. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **真实云端 F2 成功链路**：未使用真实 Key 走完 截图翻译 OCR 成功 → 只打开翻译窗 → 完整原文翻译成功；本次用模拟 Provider/单元测试覆盖完整原文传递、不自动复制、翻译失败保留原文与重试只翻译，隔离 UI 仅实测了 OCR 失败路径与取消路径。需真实 Key 复测。
+2. **真实备用切换与费用**：允许清单来自官方错误码页（核验 2026-12-18），但未用真实账号触发百度 `17/19/216604` 或腾讯云额度/资源包错误码验证线上切换、备用成功/失败提示与真实计费；未验证账号欠费、后付费开启/关闭对错误码的影响。仅模拟 Provider/HTTP 覆盖。
+3. **跨服务商备用同意/费用确认 UI 全流程**：单元测试覆盖跨服务商检测、导入保持关闭与摘要提示；设置页保存确认代码路径已实现，但隔离 UI 冒烟中无真实测试通过状态，未能走到“通过门禁后跨服务商确认”弹窗；需真实/受控测试状态复测一次。
+4. **进度提示真实慢请求与焦点**：阶段阈值、会话隔离、取消/重试、窗口渲染已由单元/STA 测试覆盖，`ShowActivated=False`/`Focusable=False` 已断言；未在真实慢云端请求下人工观察 300ms/2s/8s 三阶段，未跨进程实测“不抢活动窗口焦点”；当前默认关闭进度提示（设置可开启）。
+5. **多显示器/混合缩放/100% 与 150%**：本轮环境仅单显示器 1920×1080@125%；结果窗/翻译窗/进度窗/遮罩在多屏、负坐标、100/150% 缩放下未实测（遮罩几何逻辑未改，既有遗留仍在）。
+6. **F3/F4/F5 等后续功能**：按范围未开发、未验证。F3 的“重新识别”按钮/重新抓屏未实现（结果窗仅提供复用内存图片的“重试”）；`F4 OCR 历史`、离线 OCR 未实现。
+7. **旧功能真实 UI 回归**：普通 F4 鼠标框选与成功自动复制、`Ctrl+Shift+F4` 剪贴板成功识别、`Ctrl+Shift+D` 划词翻译成功/连续划词、托盘右键退出、热键冲突后重启的完整 UI 本轮未逐项真机复测；S3/S4/翻译/热键单元测试与既有报告仍通过，发布前按第 8 节复测。
+8. **真实文件对话框导入导出/多 Windows 账户**：沿用 C1 报告未验证项；本轮只补充新字段/摘要/缺失凭据/旧 JSON 默认值的自动化往返。
+9. **视觉/动画细调与真机输入法**：结果窗工具栏/翻译窗按钮/进度窗视觉效果只通过渲染快照检查；IME 选词拦截通过快捷键解析逻辑验证，未用真实中文输入法逐键人工测试。
+
+### 5. 回退步骤
+
+1. **源码回退**：`git checkout bfb6041 -- .`（或 `git revert` 本次提交）恢复到 v1.3.1 R2；新增 v1.4.0 文件（`OcrProfileResolver.cs`、`TextProcessingService.cs`、`OcrProgressController.cs`、`OcrProgressWindow.xaml(.cs)` 及对应测试）可按需删除；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。
+2. **发布包回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v140` 可在确认后删除。
+3. **配置与密钥**：本轮未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。v1.4.0 配置仍为 `ConfigVersion=2`；回退 v1.3.1 可读取旧字段/场景备用字段（新字段忽略），界面不再展示场景/备用/进度设置；若已选 R2 非默认产品 ID 且回退到 v1.3.0 需先切回默认（同 v1.3.1 报告说明）。测试状态仅内存自然清空。

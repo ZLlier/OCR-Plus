@@ -1,7 +1,7 @@
 <Window x:Class="OCRPlus.Windows.ScreenshotOverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        WindowStyle="None" Background="#000000"
+        WindowStyle="None" Background="#000000" Title="OCR+ 截图选区"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize"
         Cursor="Cross" Focusable="True">
     <Grid>

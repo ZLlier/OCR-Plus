@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using OCRPlus.Providers;
 using OCRPlus.Services;
+using ComboBox = System.Windows.Controls.ComboBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using MessageBox = System.Windows.MessageBox;
 using TextBox = System.Windows.Controls.TextBox;
@@ -17,6 +18,13 @@ public partial class SettingsWindow : Window
     private bool _loadingUi;
     private bool _ocrTestBusy;
 
+    private sealed class ProfileOption
+    {
+        public string Id { get; init; } = "";
+        public string Label { get; init; } = "";
+        public override string ToString() => Label;
+    }
+
     public SettingsWindow(AppController controller)
     {
         InitializeComponent();
@@ -27,16 +35,54 @@ public partial class SettingsWindow : Window
         OcrProviderCb.Items.Add("腾讯云");
         TranslateProviderCb.Items.Add("百度翻译");
         TranslateProviderCb.Items.Add("腾讯云机器翻译");
+        InitializeProfileOptions();
 
         LoadConfig();
 
         // 关于区
         VersionText.Text = $"OCR+ v{AppInfo.Version}";
         ChangelogText.Text =
+            "v1.4.0  分场景 OCR 接口（截图/剪贴板）与可选备用接口、智能合并换行/撤销、截图翻译、结果窗布局与快捷键、翻译窗原文预览/重试、可选的延迟识别进度提示\n" +
             "v1.3.1  内置多 OCR 产品：百度 4 个 / 腾讯云 3 个通用识别接口，可选产品、验证凭据、测试此接口（内置样图，可能计费），未测试通过不能切换默认接口\n" +
             "v1.3.0  稳定性与配置修复：单份本地配置与原子保存、JSON 配置导入导出（默认不含密钥）、旧配置迁移到接口配置模型、日志脱敏、百度鉴权复用、识别请求顺序与剪贴板保护、划词异步与热键校验\n" +
             "v1.2.x  多语言方向、配置导出导入、结果窗可编辑/搜索/Esc、修复截图选区与窗口布局\n" +
             "v1.0.0  首个版本（参考天若OCR）";
+    }
+
+    private void InitializeProfileOptions()
+    {
+        foreach (var combo in new[] { ScreenshotProductCb, ClipboardProductCb })
+        {
+            combo.Items.Clear();
+            combo.Items.Add(new ProfileOption { Id = "", Label = "继承默认" });
+            foreach (var def in OcrProfileCatalog.All)
+                combo.Items.Add(new ProfileOption
+                {
+                    Id = def.Id,
+                    Label = OcrProfileCatalog.FullDisplayName(def.Id),
+                });
+        }
+        FallbackProductCb.Items.Clear();
+        foreach (var def in OcrProfileCatalog.All)
+            FallbackProductCb.Items.Add(new ProfileOption
+            {
+                Id = def.Id,
+                Label = OcrProfileCatalog.FullDisplayName(def.Id),
+            });
+    }
+
+    private static void SelectProfileOption(ComboBox combo, string? id, bool selectFirstWhenMissing = true)
+    {
+        string target = id ?? "";
+        foreach (var item in combo.Items)
+        {
+            if (item is ProfileOption opt && string.Equals(opt.Id, target, StringComparison.Ordinal))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+        combo.SelectedIndex = selectFirstWhenMissing && combo.Items.Count > 0 ? 0 : -1;
     }
 
     // ---------- 配置导出/导入 ----------
@@ -145,11 +191,20 @@ public partial class SettingsWindow : Window
             BaiduTranslateSecret.Password = cfg.Baidu.TranslateSecretKey;
 
             ScreenshotHotkeyBox.Text = cfg.Hotkeys.ScreenshotOcr;
+            ScreenshotTranslateHotkeyBox.Text = cfg.Hotkeys.ScreenshotTranslate;
             ClipboardHotkeyBox.Text = cfg.Hotkeys.ClipboardOcr;
             TranslateHotkeyBox.Text = cfg.Hotkeys.TranslateSelection;
 
             AutoCopyCb.IsChecked = cfg.AutoCopyAfterOcr;
+            ShowProgressHintCb.IsChecked = cfg.ShowProgressHint;
             AutoStartCb.IsChecked = cfg.AutoStart;
+
+            // R3 场景与备用接口
+            SelectProfileOption(ScreenshotProductCb, cfg.Ocr?.ScreenshotProfileId ?? "");
+            SelectProfileOption(ClipboardProductCb, cfg.Ocr?.ClipboardProfileId ?? "");
+            SelectProfileOption(FallbackProductCb, cfg.Ocr?.FallbackProfileId ?? "", selectFirstWhenMissing: false);
+            FallbackEnableCb.IsChecked = cfg.Ocr?.EnableFallback == true;
+            FallbackProductCb.IsEnabled = cfg.Ocr?.EnableFallback == true && !_ocrTestBusy;
         }
         finally
         {
@@ -158,6 +213,7 @@ public partial class SettingsWindow : Window
 
         OcrActionStatus.Text = "";
         UpdateOcrProductInfo();
+        UpdateFallbackHint();
     }
 
     /// <summary>按当前界面控件构建配置草稿（不修改运行中配置）。</summary>
@@ -169,9 +225,13 @@ public partial class SettingsWindow : Window
         string profileId = selectedDef?.Id
             ?? OcrProfileCatalog.ForProvider(provider)
             ?? OcrProfileCatalog.BaiduGeneralBasic;
-        draft.OcrProvider = provider;
+draft.OcrProvider = provider;
         draft.Ocr.DefaultProfileId = profileId;
-        draft.TranslateProvider = TranslateProviderCb.SelectedIndex == 1 ? "Tencent" : "Baidu";
+        draft.Ocr.ScreenshotProfileId = (ScreenshotProductCb.SelectedItem as ProfileOption)?.Id ?? "";
+        draft.Ocr.ClipboardProfileId = (ClipboardProductCb.SelectedItem as ProfileOption)?.Id ?? "";
+        draft.Ocr.FallbackProfileId = (FallbackProductCb.SelectedItem as ProfileOption)?.Id ?? "";
+        draft.Ocr.EnableFallback = FallbackEnableCb.IsChecked == true;
+        draft.TranslateProvider = TranslateProviderCb.SelectedIndex == 0 ? "Baidu" : "Tencent";
 
         draft.Baidu.OcrApiKey = BaiduOcrAk.Password.Trim();
         draft.Baidu.OcrSecretKey = BaiduOcrSk.Password.Trim();
@@ -181,10 +241,12 @@ public partial class SettingsWindow : Window
         draft.Tencent.SecretKey = TencentSk.Password.Trim();
 
         draft.Hotkeys.ScreenshotOcr = ScreenshotHotkeyBox.Text.Trim();
+        draft.Hotkeys.ScreenshotTranslate = ScreenshotTranslateHotkeyBox.Text.Trim();
         draft.Hotkeys.ClipboardOcr = ClipboardHotkeyBox.Text.Trim();
         draft.Hotkeys.TranslateSelection = TranslateHotkeyBox.Text.Trim();
 
         draft.AutoCopyAfterOcr = AutoCopyCb.IsChecked == true;
+        draft.ShowProgressHint = ShowProgressHintCb.IsChecked == true;
         draft.AutoStart = AutoStartCb.IsChecked == true;
         draft.FirstRunDone = true;
         return draft;
@@ -213,8 +275,9 @@ public partial class SettingsWindow : Window
             c.Ocr.FallbackProfileId,
             c.Ocr.EnableFallback,
         },
-        Hotkeys = new { c.Hotkeys.ScreenshotOcr, c.Hotkeys.ClipboardOcr, c.Hotkeys.TranslateSelection },
+        Hotkeys = new { c.Hotkeys.ScreenshotOcr, c.Hotkeys.ScreenshotTranslate, c.Hotkeys.ClipboardOcr, c.Hotkeys.TranslateSelection },
         c.AutoCopyAfterOcr,
+        c.ShowProgressHint,
         c.AutoStart,
     });
 
@@ -267,6 +330,7 @@ public partial class SettingsWindow : Window
         PopulateOcrProducts(provider, null);
         OcrActionStatus.Text = "";
         UpdateOcrProductInfo();
+        UpdateFallbackHint();
     }
 
     private void OcrProductCb_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -274,6 +338,7 @@ public partial class SettingsWindow : Window
         if (_loadingUi) return;
         OcrActionStatus.Text = "";
         UpdateOcrProductInfo();
+        UpdateFallbackHint();
     }
 
     private void OcrKey_PasswordChanged(object sender, RoutedEventArgs e)
@@ -282,6 +347,73 @@ public partial class SettingsWindow : Window
         if (_loadingUi) return;
         OcrActionStatus.Text = "";
         UpdateOcrLastTestStatus();
+        UpdateFallbackHint();
+    }
+
+    private void SceneProfile_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi) return;
+        OcrActionStatus.Text = "";
+        UpdateFallbackHint();
+    }
+
+    private void FallbackProduct_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi) return;
+        OcrActionStatus.Text = "";
+        UpdateFallbackHint();
+    }
+
+    private void FallbackEnable_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUi) return;
+        bool enable = FallbackEnableCb.IsChecked == true;
+        FallbackProductCb.IsEnabled = enable && !_ocrTestBusy;
+        if (enable && FallbackProductCb.SelectedItem == null)
+        {
+            var def = OcrProductCb.SelectedItem as OcrEndpointDefinition;
+            SelectProfileOption(FallbackProductCb, def?.Id ?? OcrProfileCatalog.BaiduGeneralBasic);
+        }
+        UpdateFallbackHint();
+    }
+
+    private void UpdateFallbackHint()
+    {
+        if (FallbackHintText == null || FallbackEnableCb == null) return;
+        var draft = BuildDraft();
+        if (!draft.Ocr.EnableFallback)
+        {
+            FallbackHintText.Text =
+                "备用接口默认关闭。开启后仅在主接口明确返回已核实的额度/配额错误码（百度 17/19/216604；腾讯云对应额度/配额错误）时最多切换一次；" +
+                "免费额度用完后服务商可能直接计费，不保证“用尽即切换”。";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(draft.Ocr.FallbackProfileId))
+        {
+            FallbackHintText.Text = "已启用备用接口但尚未选择备用产品，请选择后再保存。";
+            return;
+        }
+
+        string fbDisplay = OcrProfileCatalog.FullDisplayName(draft.Ocr.FallbackProfileId);
+        bool cross = OcrProfileResolver.IsCrossProviderFallback(draft);
+        string text =
+            $"备用接口：{fbDisplay}。切换时会把当前图片再次发送给该接口，可能产生额外费用；" +
+            "仅对已核实的额度/配额错误码生效，每个任务最多切换一次。";
+        if (cross)
+            text += "\n备用接口与当前主接口/场景接口属于不同服务商，切换时图片将再次上传给该服务商；保存前会要求确认。";
+
+        var providers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string id in OcrProfileResolver.ResolveEffectivePrimaryIds(draft))
+            if (OcrProfileCatalog.TryGetProvider(id, out string p)) providers.Add(p);
+        if (OcrProfileCatalog.TryGetProvider(draft.Ocr.FallbackProfileId, out string fbProvider))
+            providers.Add(fbProvider);
+        if (providers.Contains("Baidu") &&
+            (string.IsNullOrWhiteSpace(draft.Baidu.OcrApiKey) || string.IsNullOrWhiteSpace(draft.Baidu.OcrSecretKey)))
+            text += "\n注意：百度 OCR 凭据尚未填写完整。";
+        if (providers.Contains("Tencent") &&
+            (string.IsNullOrWhiteSpace(draft.Tencent.SecretId) || string.IsNullOrWhiteSpace(draft.Tencent.SecretKey)))
+            text += "\n注意：腾讯云 SecretId / SecretKey 尚未填写完整。";
+        FallbackHintText.Text = text;
     }
 
     private void TranslateProviderCb_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -436,6 +568,10 @@ public partial class SettingsWindow : Window
         BaiduOcrSk.IsEnabled = !busy;
         TencentSid.IsEnabled = !busy;
         TencentSk.IsEnabled = !busy;
+        ScreenshotProductCb.IsEnabled = !busy;
+        ClipboardProductCb.IsEnabled = !busy;
+        FallbackEnableCb.IsEnabled = !busy;
+        FallbackProductCb.IsEnabled = !busy && FallbackEnableCb.IsChecked == true;
         if (statusText != null)
         {
             OcrActionStatus.Text = statusText;
@@ -559,12 +695,39 @@ public partial class SettingsWindow : Window
         // 在草稿上编辑，提交成功前不修改运行中的配置
         var draft = BuildDraft();
 
-        // R2 保存门禁：新选接口/更改凭据后，必须先通过“测试此接口”才能设为默认
+        if (draft.Ocr.EnableFallback && string.IsNullOrWhiteSpace(draft.Ocr.FallbackProfileId))
+        {
+            MessageBox.Show("已启用备用接口，请先选择备用产品。", "OCR+",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        // R2/R3 保存门禁：默认/场景/备用接口及对应凭据变更后，必须先通过“测试此接口”
         string? gateReason = OcrTestStatusStore.GetSaveBlockReason(_cfg, draft);
         if (gateReason != null)
         {
             MessageBox.Show(gateReason, "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
+        }
+
+        // R3：启用/变更备用接口前展示图片接收方与可能的额外费用；跨服务商需明确同意再次上传
+        bool fallbackChanged = !_cfg.Ocr.EnableFallback
+            || _cfg.Ocr.FallbackProfileId != draft.Ocr.FallbackProfileId
+            || _cfg.Ocr.DefaultProfileId != draft.Ocr.DefaultProfileId
+            || _cfg.Ocr.ScreenshotProfileId != draft.Ocr.ScreenshotProfileId
+            || _cfg.Ocr.ClipboardProfileId != draft.Ocr.ClipboardProfileId;
+        if (draft.Ocr.EnableFallback && fallbackChanged)
+        {
+            string fbDisplay = OcrProfileCatalog.FullDisplayName(draft.Ocr.FallbackProfileId);
+            bool cross = OcrProfileResolver.IsCrossProviderFallback(draft);
+            string msg =
+                $"启用备用接口后，当主接口明确返回已核实的额度/配额错误码时，程序会把当前图片再次发送给：\n{fbDisplay}\n\n" +
+                "这可能产生额外费用；免费额度用完后服务商也可能直接计费，不保证“用尽即切换”。" +
+                (cross
+                    ? "\n\n备用接口与当前主接口/场景接口属于不同服务商，图片将再次上传给该服务商。是否明确同意并启用？"
+                    : "\n\n是否启用？");
+            var confirm = MessageBox.Show(msg, "启用备用接口", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
         }
 
         // 热键校验（内部重复/系统冲突）与配置保存在这里统一处理；失败自动恢复旧注册与旧配置

@@ -530,7 +530,9 @@ public class ConfigTransferTests : IDisposable
         Assert.False(merged.Ocr.EnableFallback);
         Assert.Contains(notices, n => n.Contains("跨服务商"));
 
-        // 同服务商备用保持导入设置
+        // 同服务商备用（且场景未覆盖为其它服务商）保持导入设置
+        imported.Ocr.ScreenshotProfileId = "";
+        imported.Ocr.ClipboardProfileId = "";
         imported.Ocr.FallbackProfileId = OcrProfileCatalog.BaiduGeneralBasic;
         var same = ConfigTransfer.PrepareApply(local, imported, false, out var notices2);
         Assert.True(same.Ocr.EnableFallback);

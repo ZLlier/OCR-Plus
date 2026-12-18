@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Windows;
 using System.Windows.Interop;
 using OCRPlus.Providers;
@@ -8,11 +9,20 @@ using MessageBox = System.Windows.MessageBox;
 
 namespace OCRPlus;
 
+internal enum OcrActionKind
+{
+    ScreenshotOcr,
+    ClipboardOcr,
+    ScreenshotTranslate,
+}
+
+internal sealed record OcrTaskContext(byte[] ImagePng, Rectangle? Anchor, OcrActionKind Action);
+
 /// <summary>
 /// 应用编排中心：托盘、全局热键、各功能入口。
 /// 主窗口隐藏，常驻托盘；所有功能由热键 / 托盘菜单触发。
-/// OCR 请求调度由 OcrService 负责，翻译请求与划词等待由 TranslationService 负责。
-/// 启动时先解析配置（C1/R1）：主配置不可用时通过恢复窗口由用户确认恢复/导入/重置。
+/// OCR 请求调度由 OcrService 负责（含 R3 场景路由/备用切换），翻译请求与划词等待由 TranslationService 负责。
+/// F2 截图翻译复用框选、OCR 与翻译窗；v1.4.0 进度提示由 OcrProgressSession 控制。
 /// </summary>
 public sealed class AppController : IDisposable
 {
@@ -30,6 +40,15 @@ public sealed class AppController : IDisposable
     private TranslateWindow? _translateWindow;
     private CancellationTokenSource? _selectionCts;
     private bool _overlayOpen;
+
+    private sealed class ProgressSlot
+    {
+        public OcrTaskContext Context = null!;
+        public OcrProgressWindow? Window;
+        public OcrProgressSession? Session;
+    }
+
+    private ProgressSlot? _activeProgress;
 
     public AppController()
     {
@@ -110,6 +129,7 @@ public sealed class AppController : IDisposable
 
         _tray = new TrayService(
             screenshotOcr: ScreenshotOcr,
+            screenshotTranslate: ScreenshotTranslate,
             clipboardOcr: ClipboardOcr,
             translateSelection: TranslateSelection,
             openSettings: OpenSettings,
@@ -177,7 +197,21 @@ public sealed class AppController : IDisposable
         var overlay = new ScreenshotOverlayWindow();
         _overlayOpen = true;
         overlay.Closed += (_, _) => _overlayOpen = false;
-        overlay.RegionSelected += async (_, e) => await StartOcrAsync(e.ImagePng, e.ScreenBounds);
+        overlay.RegionSelected += async (_, e) =>
+            await StartOcrAsync(e.ImagePng, e.ScreenBounds, OcrActionKind.ScreenshotOcr);
+        overlay.Show();
+        overlay.Activate();
+    }
+
+    /// <summary>F2 截图翻译：全屏框选 → OCR（成功且非空）→ 翻译窗；不自动写剪贴板。</summary>
+    public void ScreenshotTranslate()
+    {
+        if (_overlayOpen) return;
+        var overlay = new ScreenshotOverlayWindow();
+        _overlayOpen = true;
+        overlay.Closed += (_, _) => _overlayOpen = false;
+        overlay.RegionSelected += async (_, e) =>
+            await StartOcrAsync(e.ImagePng, e.ScreenBounds, OcrActionKind.ScreenshotTranslate);
         overlay.Show();
         overlay.Activate();
     }
@@ -191,7 +225,7 @@ public sealed class AppController : IDisposable
             Toast("剪贴板中没有图片");
             return;
         }
-        _ = StartOcrAsync(png, null);
+        _ = StartOcrAsync(png, null, OcrActionKind.ClipboardOcr);
     }
 
     /// <summary>
@@ -260,10 +294,11 @@ public sealed class AppController : IDisposable
     private static extern short GetAsyncKeyState(int vKey);
 
     /// <summary>
-    /// 翻译一段文本，显示在翻译悬浮窗（用于划词与识别结果翻译）。
+    /// 翻译一段文本，显示在翻译悬浮窗（用于划词、识别结果翻译与截图翻译）。
     /// 翻译窗为单例复用：每次直接更新内容，从根上避免多窗口并存/旧内容残留。
+    /// originLabel/originNotice 仅用于截图翻译显示 OCR 来源与备用切换说明。
     /// </summary>
-    public void TranslateText(string text, System.Drawing.Rectangle? anchor)
+    public void TranslateText(string text, Rectangle? anchor, string? originLabel = null, string? originNotice = null)
     {
         try
         {
@@ -273,7 +308,7 @@ public sealed class AppController : IDisposable
                 _translateWindow.Closed += (_, _) => _translateWindow = null;
             }
             DiagLog.Log("translate_request", length: text.Length);
-            _ = _translateWindow.ShowWithAsync(text, anchor);
+            _ = _translateWindow.ShowWithAsync(text, anchor, originLabel, originNotice);
         }
         catch (Exception ex)
         {
@@ -296,52 +331,222 @@ public sealed class AppController : IDisposable
         _settingsWindow.Activate();
     }
 
-    // ---------- 内部实现 ----------
+    // ---------- OCR 任务执行（R3 场景/备用 + F2 + v1.4.0 进度/失败反馈） ----------
 
-    private async Task StartOcrAsync(byte[] png, System.Drawing.Rectangle? anchor)
+    internal static OcrScene SceneFor(OcrActionKind action) => action switch
     {
-        // 请求开始时保存剪贴板序号，用于自动复制前判断期间是否有其它复制
-        uint clipboardSequence = ClipboardService.GetSequenceNumber();
-        var provider = ProviderFactory.CreateOcrProvider(Config);
-        var request = _ocrService.Start(png, provider);
-        var result = await request.Task;
+        OcrActionKind.ScreenshotOcr or OcrActionKind.ScreenshotTranslate => OcrScene.Screenshot,
+        OcrActionKind.ClipboardOcr => OcrScene.Clipboard,
+        _ => OcrScene.Default,
+    };
 
-        // 只有最新有效任务可以显示结果、报错、自动复制（迟到/被替代的结果直接丢弃）
+    /// <summary>F2：截图翻译成功只进入翻译窗，不自动写剪贴板；普通截图/剪贴板保持原自动复制行为。</summary>
+    internal static bool ShouldTranslateAfterOcr(OcrActionKind action, OcrOutcome outcome)
+        => action == OcrActionKind.ScreenshotTranslate && outcome == OcrOutcome.Success;
+
+    internal static bool ShouldAutoCopy(OcrActionKind action, bool autoCopySetting, OcrOutcome outcome)
+        => action != OcrActionKind.ScreenshotTranslate && autoCopySetting && outcome == OcrOutcome.Success;
+
+    internal static bool NeedsSettings(OcrResult result)
+        => result.Outcome == OcrOutcome.Error &&
+           string.Equals(result.ErrorCode, "missing_config", StringComparison.Ordinal);
+
+    internal static bool IsRetryable(OcrResult result)
+        => result.Outcome == OcrOutcome.Timeout ||
+           (result.Outcome == OcrOutcome.Error &&
+            !string.Equals(result.ErrorCode, "missing_config", StringComparison.Ordinal));
+
+    private async Task StartOcrAsync(byte[] png, Rectangle? anchor, OcrActionKind action)
+    {
+        await RunOcrTaskAsync(new OcrTaskContext(png, anchor, action));
+    }
+
+    private async Task RunOcrTaskAsync(OcrTaskContext context)
+    {
+        // 新任务/重试一开始即取消旧请求并收起旧进度提示，后文再按最新请求统一处理
+        CloseProgress();
+        _ocrService.CancelCurrent();
+
+        // 请求开始时固定场景/主备接口与配置快照：在途请求不受随后修改设置影响
+        var snapshot = Config.Clone();
+        OcrScene scene = SceneFor(context.Action);
+        OcrRoute route = OcrProfileResolver.Resolve(snapshot, scene);
+
+        var progressSlot = new ProgressSlot { Context = context };
+        OcrInvocation invocation;
+        try
+        {
+            IOcrProvider primary = ProviderFactory.CreateOcrProvider(snapshot, route.PrimaryProfileId);
+            IOcrProvider? fallback = null;
+            if (route.HasFallback)
+            {
+                try
+                {
+                    fallback = ProviderFactory.CreateOcrProvider(snapshot, route.FallbackProfileId!);
+                }
+                catch (Exception ex)
+                {
+                    DiagLog.Log("ocr_fallback_setup", errorCode: ex.GetType().Name);
+                    fallback = null;
+                }
+            }
+            invocation = new OcrInvocation
+            {
+                Scene = scene,
+                PrimaryProfileId = route.PrimaryProfileId,
+                Primary = primary,
+                FallbackProfileId = route.HasFallback ? route.FallbackProfileId : null,
+                Fallback = fallback,
+                OnFallback = info => OnOcrFallback(progressSlot, info),
+            };
+        }
+        catch (Exception ex)
+        {
+            CloseProgress();
+            DiagLog.Log("ocr_setup", errorCode: ex.GetType().Name);
+            new ResultWindow(this).ShowFailure($"识别失败：{ex.Message}", null, null, OpenSettings);
+            return;
+        }
+
+        uint clipboardSequence = ClipboardService.GetSequenceNumber();
+        OcrRequest request;
+        try
+        {
+            request = _ocrService.Start(context.ImagePng, invocation);
+        }
+        catch (Exception ex)
+        {
+            DiagLog.Log("ocr_start", errorCode: ex.GetType().Name);
+            new ResultWindow(this).ShowFailure($"识别失败：{ex.Message}", null, null, OpenSettings);
+            return;
+        }
+
+        if (snapshot.ShowProgressHint)
+            StartProgress(progressSlot, request.Id, route.PrimaryProfileId, invocation.Primary, context);
+
+        OcrResult result = await request.Task;
+
+        // 只有最新有效任务可以隐藏进度、显示结果、自动复制或触发翻译；旧任务不得影响新任务的提示
         if (!_ocrService.IsCurrent(request.Id)) return;
+
+        CloseProgress();
+        HandleOcrResult(result, context, clipboardSequence, snapshot.AutoCopyAfterOcr);
+    }
+
+    private void HandleOcrResult(OcrResult result, OcrTaskContext context, uint clipboardSequence,
+        bool autoCopyAfterOcr)
+    {
+        if (result.Outcome == OcrOutcome.Cancelled) return;
+
+        if (ShouldTranslateAfterOcr(context.Action, result.Outcome))
+        {
+            // 截图翻译：成功后只打开翻译窗，传递完整原文，不自动写剪贴板
+            TranslateText(result.Text, context.Anchor,
+                $"OCR：{result.ProviderDisplayName}", result.FallbackNotice);
+            return;
+        }
 
         switch (result.Outcome)
         {
             case OcrOutcome.Success:
-                if (Config.AutoCopyAfterOcr)
+                if (ShouldAutoCopy(context.Action, autoCopyAfterOcr, result.Outcome))
                 {
                     var status = ClipboardService.TrySetTextIfUnchanged(result.Text, clipboardSequence);
                     if (status == ClipboardWriteStatus.Written)
                         return; // 自动复制静默完成
                     // 剪贴板已被其它操作更新或写入失败：保留当前剪贴板内容，用结果窗展示文本供手动复制
-                    new ResultWindow(this).ShowText(result.Text, anchor);
+                    new ResultWindow(this).ShowText(result.Text, context.Anchor, result);
                 }
                 else
                 {
-                    new ResultWindow(this).ShowText(result.Text, anchor);
+                    new ResultWindow(this).ShowText(result.Text, context.Anchor, result);
                 }
                 break;
             case OcrOutcome.Empty:
-                new ResultWindow(this).ShowMessage("未识别到文字，请换一个区域重试。");
+                ShowOcrFailure("未识别到文字，请换一个区域重试。", result, context, retryable: false, needsSettings: false);
                 break;
             case OcrOutcome.Timeout:
-                new ResultWindow(this).ShowMessage("识别超时，请重试。");
+                ShowOcrFailure("识别超时，请重试。", result, context, retryable: IsRetryable(result), needsSettings: false);
                 break;
             case OcrOutcome.Error:
-                new ResultWindow(this).ShowMessage($"识别失败：{result.ErrorMessage}");
+                bool needsSettings = NeedsSettings(result);
+                bool retryable = IsRetryable(result);
+                ShowOcrFailure($"识别失败：{result.ErrorMessage}", result, context, retryable, needsSettings);
                 break;
-            case OcrOutcome.Cancelled:
-                break; // 取消/被替代：不弹窗、不报错、不写剪贴板
         }
+    }
+
+    private void ShowOcrFailure(string message, OcrResult result, OcrTaskContext context,
+        bool retryable, bool needsSettings)
+    {
+        Action? retry = retryable ? () => _ = RunOcrTaskAsync(context) : null;
+        Action? settings = needsSettings ? OpenSettings : null;
+        new ResultWindow(this).ShowFailure(message, result, retry, settings);
+    }
+
+    private static string DisplayNameFor(string profileId, IOcrProvider provider) =>
+        OcrProfileCatalog.TryGet(profileId, out _)
+            ? OcrProfileCatalog.FullDisplayName(profileId)
+            : provider.Name;
+
+    private void StartProgress(ProgressSlot slot, long requestId, string profileId,
+        IOcrProvider primary, OcrTaskContext context)
+    {
+        var window = new OcrProgressWindow(
+            context.Anchor,
+            onCancel: () => _ocrService.CancelCurrent(),
+            onRetry: () => RetryOcrFromProgress(slot));
+        var sync = Application.Current?.Dispatcher != null
+            ? new System.Windows.Threading.DispatcherSynchronizationContext(Application.Current.Dispatcher)
+            : SynchronizationContext.Current;
+        var session = new OcrProgressSession(window, DisplayNameFor(profileId, primary), syncContext: sync);
+        slot.Window = window;
+        slot.Session = session;
+        _activeProgress = slot;
+        session.Start();
+    }
+
+    private void RetryOcrFromProgress(ProgressSlot slot)
+    {
+        if (!ReferenceEquals(_activeProgress, slot)) return;
+        // 重试前取消旧请求（OcrService.Start 也会取消），复用内存中的图片，由用户主动触发且不自动重复计费
+        _ocrService.CancelCurrent();
+        _ = RunOcrTaskAsync(slot.Context);
+    }
+
+    private void OnOcrFallback(ProgressSlot slot, OcrFallbackInfo info)
+    {
+        try
+        {
+            var app = Application.Current;
+            if (app?.Dispatcher == null) return;
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!ReferenceEquals(_activeProgress, slot)) return;
+                slot.Session?.UpdateProvider(info.ToDisplayName, info.Notice);
+            }));
+        }
+        catch
+        {
+            // 进度提示更新失败不影响切换/结果展示
+        }
+    }
+
+    private void CloseProgress()
+    {
+        var slot = _activeProgress;
+        _activeProgress = null;
+        if (slot == null) return;
+        try { slot.Session?.Dispose(); } catch { }
+        slot.Session = null;
+        try { slot.Window?.HideProgress(); } catch { }
+        slot.Window = null;
     }
 
     private List<(string Name, string Combo, Action Action)> BuildHotkeyBindings(AppConfig cfg) => new()
     {
         ("截图识别", cfg.Hotkeys.ScreenshotOcr, ScreenshotOcr),
+        ("截图翻译", cfg.Hotkeys.ScreenshotTranslate, ScreenshotTranslate),
         ("剪贴板图片识别", cfg.Hotkeys.ClipboardOcr, ClipboardOcr),
         ("划词翻译", cfg.Hotkeys.TranslateSelection, TranslateSelection),
     };
@@ -352,6 +557,7 @@ public sealed class AppController : IDisposable
         bool allOk = _hotkeySet.ApplyInitial(BuildHotkeyBindings(Config), out var errors);
         if (!allOk && errors.Count > 0)
         {
+            // 宽松注册：冲突/非法项仅禁用该动作，其余动作与托盘入口继续可用
             MessageBox.Show(string.Join("\n", errors), "OCR+",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -361,6 +567,10 @@ public sealed class AppController : IDisposable
     {
         return a.OcrProvider != b.OcrProvider
             || a.Ocr.DefaultProfileId != b.Ocr.DefaultProfileId
+            || a.Ocr.ScreenshotProfileId != b.Ocr.ScreenshotProfileId
+            || a.Ocr.ClipboardProfileId != b.Ocr.ClipboardProfileId
+            || a.Ocr.FallbackProfileId != b.Ocr.FallbackProfileId
+            || a.Ocr.EnableFallback != b.Ocr.EnableFallback
             || a.TranslateProvider != b.TranslateProvider
             || a.Baidu.OcrApiKey != b.Baidu.OcrApiKey
             || a.Baidu.OcrSecretKey != b.Baidu.OcrSecretKey
@@ -381,6 +591,7 @@ public sealed class AppController : IDisposable
 
     public void Shutdown()
     {
+        CloseProgress();
         _selectionCts?.Cancel();
         _ocrService.Dispose();
         _translationService.Dispose();
@@ -392,6 +603,7 @@ public sealed class AppController : IDisposable
 
     public void Dispose()
     {
+        CloseProgress();
         _hotkeySet?.Dispose();
         _hotkeys?.Dispose();
         _hotkeyHost?.Dispose();

@@ -24,6 +24,10 @@ public class AppConfig
     public HotkeySettings Hotkeys { get; set; } = new();
 
     public bool AutoCopyAfterOcr { get; set; }
+
+    /// <summary>是否显示识别进度提示（延迟出现，可取消）。默认关闭以保留既有静默使用习惯。</summary>
+    public bool ShowProgressHint { get; set; }
+
     public bool AutoStart { get; set; }
 
     /// <summary>首次运行标记：仅保存在本地内部配置中，不进入导出配置文件。</summary>
@@ -58,10 +62,12 @@ public class AppConfig
         Hotkeys = new HotkeySettings
         {
             ScreenshotOcr = Hotkeys.ScreenshotOcr,
+            ScreenshotTranslate = Hotkeys.ScreenshotTranslate,
             ClipboardOcr = Hotkeys.ClipboardOcr,
             TranslateSelection = Hotkeys.TranslateSelection,
         },
         AutoCopyAfterOcr = AutoCopyAfterOcr,
+        ShowProgressHint = ShowProgressHint,
         AutoStart = AutoStart,
         FirstRunDone = FirstRunDone,
     };
@@ -114,6 +120,9 @@ public class HotkeySettings
 {
     /// <summary>截图识别，默认 F4（与天若一致）</summary>
     public string ScreenshotOcr { get; set; } = "F4";
+
+    /// <summary>截图翻译（识别后直接翻译），默认 Shift+F4</summary>
+    public string ScreenshotTranslate { get; set; } = "Shift+F4";
 
     /// <summary>剪贴板图片识别</summary>
     public string ClipboardOcr { get; set; } = "Ctrl+Shift+F4";

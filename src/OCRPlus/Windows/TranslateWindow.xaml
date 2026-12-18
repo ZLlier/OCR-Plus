@@ -2,15 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize"
-        Width="400" MaxHeight="560">
-    <Border Background="#FFFFFF" CornerRadius="12" BorderBrush="#E4E7EC" BorderThickness="1">
+        Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" Title="OCR+ 翻译"
+        Width="400" MaxHeight="600">
+    <Border x:Name="RootBorder" Background="#FFFFFF" CornerRadius="12" BorderBrush="#E4E7EC" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
@@ -36,15 +35,27 @@
                 </DockPanel>
             </Border>
 
-            <!-- 原文（灰字，截断展示） -->
+            <!-- 原文预览：显示总字数；超过 100 字可展开/收起，折叠只影响预览 -->
             <Border Grid.Row="1" Margin="14,12,14,0" Background="#F9FAFB" BorderBrush="#E4E7EC" BorderThickness="1"
                     CornerRadius="8" Padding="10">
-                <TextBlock x:Name="SrcText" TextWrapping="Wrap" Foreground="#6B7280" FontSize="12.5"
-                           MaxHeight="100"/>
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock x:Name="SrcHeaderText" FontSize="11" Foreground="#9AA3B0"
+                                   VerticalAlignment="Center"/>
+                        <Button x:Name="ToggleSrcBtn" Content="展开" Style="{StaticResource FlatButton}"
+                                Background="#EEF1F5" Padding="8,2" FontSize="11" HorizontalAlignment="Right"
+                                Visibility="Collapsed" Click="ToggleSrc_Click" ToolTip="展开/收起原文预览（不影响全文复制与翻译）"/>
+                    </Grid>
+                    <TextBlock x:Name="SrcOriginText" FontSize="11" Foreground="#9AA3B0" TextWrapping="Wrap"
+                               Margin="0,0,0,4" Visibility="Collapsed"/>
+                    <ScrollViewer x:Name="SrcScroll" VerticalScrollBarVisibility="Auto" MaxHeight="160">
+                        <TextBlock x:Name="SrcText" TextWrapping="Wrap" Foreground="#6B7280" FontSize="12.5"/>
+                    </ScrollViewer>
+                </StackPanel>
             </Border>
 
-            <!-- 译文（* 行占剩余空间，有界滚动） -->
-            <Border Grid.Row="3" Margin="14,12,14,0" Background="#FFFFFF" BorderBrush="#E4E7EC" BorderThickness="1"
+            <!-- 译文（有界滚动） -->
+            <Border Grid.Row="2" Margin="14,12,14,0" Background="#FFFFFF" BorderBrush="#E4E7EC" BorderThickness="1"
                     CornerRadius="8" Padding="10">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="300">
                     <TextBlock x:Name="DstText" TextWrapping="Wrap" FontSize="15" Foreground="#111827"/>
@@ -52,10 +63,15 @@
             </Border>
 
             <!-- 底部操作栏（Auto 行，永远可见） -->
-            <Border Grid.Row="4" Padding="14,9">
+            <Border Grid.Row="3" Padding="14,9">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="CopySrcBtn" Style="{StaticResource FlatButton}" Content="复制原文"
+                            Click="CopySrc_Click" IsEnabled="False" ToolTip="复制完整原文"/>
+                    <Button x:Name="RetryBtn" Style="{StaticResource FlatButton}" Content="重试翻译"
+                            Click="Retry_Click" Visibility="Collapsed" Margin="8,0,0,0"
+                            ToolTip="复用已有原文重试翻译，不重新识别"/>
                     <Button x:Name="SwapBtn" Style="{StaticResource FlatButton}" Content="换向" Click="Swap_Click"
-                            IsEnabled="False" ToolTipService.ShowOnDisabled="True"/>
+                            IsEnabled="False" ToolTipService.ShowOnDisabled="True" Margin="8,0,0,0"/>
                     <Button x:Name="CopyBtn" Style="{StaticResource PrimaryButton}" Content="复制译文" Click="Copy_Click"
                             Margin="8,0,0,0" IsEnabled="False"/>
                 </StackPanel>

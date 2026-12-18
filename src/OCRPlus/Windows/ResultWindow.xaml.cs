@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using OCRPlus.Providers;
 using OCRPlus.Services;
 using Button = System.Windows.Controls.Button;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -11,62 +10,279 @@ using Size = System.Windows.Size;
 
 namespace OCRPlus.Windows;
 
+internal sealed record ResultEditSnapshot(string Text, int CaretIndex, bool IsMerge);
+
+/// <summary>F1 结果窗编辑/合并撤销栈：按编辑顺序撤销，避免合并撤销覆盖用户之后的修改。</summary>
+internal sealed class ResultEditHistory
+{
+    private readonly List<ResultEditSnapshot> _undo = new();
+    private readonly Stack<ResultEditSnapshot> _redo = new();
+
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+    public bool CanUndoMerge => _undo.Any(e => e.IsMerge);
+
+    public void Clear()
+    {
+        _undo.Clear();
+        _redo.Clear();
+    }
+
+    /// <summary>记录一步编辑前的状态；合并操作标记 IsMerge=true（作为一次可撤销编辑）。</summary>
+    public void Push(ResultEditSnapshot before)
+    {
+        _undo.Add(before);
+        _redo.Clear();
+    }
+
+    public bool Undo(ResultEditSnapshot current, out ResultEditSnapshot restored)
+    {
+        if (_undo.Count == 0)
+        {
+            restored = default!;
+            return false;
+        }
+        int index = _undo.Count - 1;
+        restored = _undo[index];
+        _undo.RemoveAt(index);
+        _redo.Push(new ResultEditSnapshot(current.Text, current.CaretIndex, restored.IsMerge));
+        return true;
+    }
+
+    public bool Redo(ResultEditSnapshot current, out ResultEditSnapshot restored)
+    {
+        if (_redo.Count == 0)
+        {
+            restored = default!;
+            return false;
+        }
+        var entry = _redo.Pop();
+        restored = entry;
+        _undo.Add(new ResultEditSnapshot(current.Text, current.CaretIndex, entry.IsMerge));
+        return true;
+    }
+}
+
+public enum ResultShortcut
+{
+    None,
+    Close,
+    CopyAndClose,
+    Translate,
+    Undo,
+    Redo,
+}
+
 /// <summary>
-/// OCR 结果悬浮窗（天若风格）：标题栏 + 服务商徽章 + 置顶、白卡片文本区、底部操作栏。
+/// OCR 结果悬浮窗：标题 + 原文/合并换行/撤销合并 + 可编辑正文 + 服务商/耗时/字数与操作栏。
 /// 预留扩展动作槽位（表格/公式/二维码等）。
 /// </summary>
 public partial class ResultWindow : Window
 {
+    /// <summary>结果窗快捷键解析（仅窗口获得焦点时生效；IME 选词时返回 None 交给输入法）。</summary>
+    internal static ResultShortcut ResolveShortcut(Key key, ModifierKeys mods, bool imeProcessed,
+        bool messageMode, bool previewing)
+    {
+        if (imeProcessed) return ResultShortcut.None;
+        if (key == Key.Escape) return ResultShortcut.Close;
+        if ((mods & ModifierKeys.Control) == 0 ||
+            (mods & (ModifierKeys.Alt | ModifierKeys.Shift)) != 0)
+            return ResultShortcut.None;
+        if (key == Key.Return) return messageMode ? ResultShortcut.None : ResultShortcut.CopyAndClose;
+        if (key == Key.T) return !messageMode ? ResultShortcut.Translate : ResultShortcut.None;
+        if (key == Key.Z) return !messageMode && !previewing ? ResultShortcut.Undo : ResultShortcut.None;
+        if (key == Key.Y) return !messageMode && !previewing ? ResultShortcut.Redo : ResultShortcut.None;
+        return ResultShortcut.None; // Ctrl+C / Enter 等交给 TextBox 原生行为
+    }
+
     private readonly AppController _controller;
+    private readonly ResultEditHistory _history = new();
+
+    private string _originalText = "";
+    private string _draftText = "";
+    private int _draftCaret;
+    private string? _providerDisplayName;
+    private long _durationMs;
+    private string? _fallbackNotice;
+    private string _lastObservedText = "";
+    private int _lastObservedCaret;
+    private bool _settingText;
+    private bool _previewing;
+    private bool _messageMode;
+    private Action? _retryAction;
+    private Action? _openSettingsAction;
 
     public ResultWindow(AppController controller)
     {
         InitializeComponent();
         _controller = controller;
-        ResultBox.TextChanged += (_, _) => CountText.Text = $"{ResultBox.Text.Length} 字";
+        ResultBox.TextChanged += ResultBox_TextChanged;
+        Loaded += (_, _) => Native.ClampToScreen(this);
+        Closed += (_, _) => ReleaseReferences();
+    }
+
+    private void ReleaseReferences()
+    {
+        _settingText = true;
+        try { ResultBox.Text = ""; } catch { }
+        _settingText = false;
+        _retryAction = null;
+        _openSettingsAction = null;
+        _originalText = "";
+        _draftText = "";
+        _history.Clear();
     }
 
     /// <summary>anchor 为物理像素的选区矩形（虚拟桌面坐标），null 时跟随光标。</summary>
-    public void ShowText(string text, Rectangle? anchor)
+    public void ShowText(string text, Rectangle? anchor, OcrResult? info = null)
     {
-        ResultBox.Text = text;
-        ProviderText.Text = ProviderFactory.CreateOcrProvider(_controller.Config).Name;
+        _messageMode = false;
+        _previewing = false;
+        _originalText = text ?? "";
+        _draftText = _originalText;
+        _draftCaret = 0;
+        _providerDisplayName = info?.ProviderDisplayName;
+        _durationMs = info?.DurationMs ?? 0;
+        _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
+        _retryAction = null;
+        _openSettingsAction = null;
+        _history.Clear();
+
+        ToolbarBorder.Visibility = Visibility.Visible;
+        TranslateBtn.Visibility = Visibility.Visible;
+        SearchBtn.Visibility = Visibility.Visible;
+        CopyBtn.Visibility = Visibility.Visible;
+        RetryBtn.Visibility = Visibility.Collapsed;
+        OpenSettingsBtn.Visibility = Visibility.Collapsed;
+        ExtraActionsHost.Visibility = Visibility.Visible;
+        OriginalBtn.Content = "原文";
+        ResultBox.AcceptsReturn = true;
+        ResultBox.IsReadOnly = false;
+
+        SetBoxTextInternal(_originalText, 0);
+        UpdateMeta();
+        UpdateButtonState();
+        ShowAndPosition(anchor);
+    }
+
+    /// <summary>消息模式（识别失败/未识别等）：只显示提示文字，隐藏常规操作按钮。</summary>
+    public void ShowMessage(string message) => ShowMessageCore(message, null, null, null);
+
+    /// <summary>失败/超时/缺少配置反馈：可附带重试（复用原图片）或打开设置动作。</summary>
+    public void ShowFailure(string message, OcrResult? info, Action? retryAction, Action? openSettingsAction)
+        => ShowMessageCore(message, info, retryAction, openSettingsAction);
+
+    private void ShowMessageCore(string message, OcrResult? info, Action? retryAction, Action? openSettingsAction)
+    {
+        _messageMode = true;
+        _previewing = false;
+        _originalText = message ?? "";
+        _draftText = _originalText;
+        _providerDisplayName = info?.ProviderDisplayName;
+        _durationMs = info?.DurationMs ?? 0;
+        _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
+        _retryAction = retryAction;
+        _openSettingsAction = openSettingsAction;
+        _history.Clear();
+
+        ToolbarBorder.Visibility = Visibility.Collapsed;
+        TranslateBtn.Visibility = Visibility.Collapsed;
+        SearchBtn.Visibility = Visibility.Collapsed;
+        CopyBtn.Visibility = Visibility.Collapsed;
+        ExtraActionsHost.Visibility = Visibility.Collapsed;
+        RetryBtn.Visibility = retryAction != null ? Visibility.Visible : Visibility.Collapsed;
+        OpenSettingsBtn.Visibility = openSettingsAction != null ? Visibility.Visible : Visibility.Collapsed;
+        ResultBox.AcceptsReturn = false;
+        ResultBox.IsReadOnly = true;
+
+        SetBoxTextInternal(_originalText, 0);
+        UpdateMeta();
+        UpdateButtonState();
+        ShowAndPosition(null);
+    }
+
+    private void ShowAndPosition(Rectangle? anchor)
+    {
         FitHeight();
         Native.PlaceNear(this, anchor);
         Show();
         Activate();
-        Loaded += (_, _) => Native.ClampToScreen(this);
     }
 
-    /// <summary>消息模式（识别失败/未识别等）：只显示提示文字，隐藏操作按钮。</summary>
-    public void ShowMessage(string message)
+    /// <summary>当前可见文本（预览原文时返回原文，否则返回编辑草稿）。</summary>
+    private string CurrentText => _previewing ? _originalText : ResultBox.Text;
+
+    private void SetBoxTextInternal(string text, int caret)
     {
-        ResultBox.Text = message;
-        CopyBtn.Visibility = Visibility.Collapsed;
-        TranslateBtn.Visibility = Visibility.Collapsed;
-        SearchBtn.Visibility = Visibility.Collapsed;
-        CountText.Visibility = Visibility.Collapsed;
-        ProviderChip.Visibility = Visibility.Collapsed;
-        FitHeight();
-        Native.PlaceNear(this, null);
-        Show();
-        Activate();
-        Loaded += (_, _) => Native.ClampToScreen(this);
+        _settingText = true;
+        try
+        {
+            ResultBox.Text = text;
+            ResultBox.CaretIndex = Math.Clamp(caret, 0, text.Length);
+        }
+        finally
+        {
+            _settingText = false;
+        }
+        _lastObservedText = text;
+        _lastObservedCaret = ResultBox.CaretIndex;
     }
 
-    /// <summary>当前（可能被用户修正过的）文本。</summary>
-    private string CurrentText => ResultBox.Text;
+    private void ResultBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_settingText && !_messageMode && !_previewing && ResultBox.Text != _lastObservedText)
+        {
+            // 用户编辑：记录编辑前状态，保持与合并操作统一的撤销顺序
+            _history.Push(new ResultEditSnapshot(_lastObservedText, _lastObservedCaret, false));
+            _lastObservedText = ResultBox.Text;
+            _lastObservedCaret = ResultBox.CaretIndex;
+        }
+        UpdateMeta();
+        UpdateButtonState();
+    }
 
     /// <summary>
     /// 显式计算窗口高度：分层窗口（AllowsTransparency）下 SizeToContent+MaxHeight
-    /// 的测量用无限高度，会把底部按钮排到可视区外，故不用。
-    /// 文本区宽 = 460 - 14*2(边距) - 10*2(内边距) = 412。
+    /// 的测量用无限高度，会把底部按钮排到可视区外，故按根内容在固定宽度下测量。
     /// </summary>
     private void FitHeight()
     {
-        ResultBox.Measure(new Size(412, double.PositiveInfinity));
-        double textH = Math.Clamp(ResultBox.DesiredSize.Height, 56, 360);
-        Height = Math.Clamp(40 + 12 + (textH + 20) + 46, 120, 560);
+        RootBorder.Measure(new Size(Width, double.PositiveInfinity));
+        double desired = RootBorder.DesiredSize.Height;
+        if (double.IsNaN(desired) || double.IsInfinity(desired) || desired < 80)
+            desired = 180;
+        Height = Math.Clamp(Math.Ceiling(desired) + 2, 120, 620);
+    }
+
+    private void UpdateMeta()
+    {
+        string meta = "";
+        if (!string.IsNullOrEmpty(_providerDisplayName))
+            meta = $"{_providerDisplayName} · {_durationMs} ms";
+        if (!_messageMode && !string.IsNullOrEmpty(_providerDisplayName))
+            meta += $" · {CurrentText.Length} 字";
+        else if (!_messageMode && string.IsNullOrEmpty(_providerDisplayName))
+            meta = $"{CurrentText.Length} 字";
+        if (_messageMode && _durationMs > 0 && !string.IsNullOrEmpty(_providerDisplayName))
+            meta = $"{_providerDisplayName} · {_durationMs} ms";
+        MetaText.Text = meta;
+        MetaText.Visibility = string.IsNullOrEmpty(meta) ? Visibility.Collapsed : Visibility.Visible;
+        FallbackText.Text = _fallbackNotice ?? "";
+        FallbackText.Visibility = string.IsNullOrWhiteSpace(_fallbackNotice)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void UpdateButtonState()
+    {
+        OriginalBtn.Content = _previewing ? "返回编辑" : "原文";
+        bool editing = !_messageMode && !_previewing;
+        MergeBtn.IsEnabled = editing;
+        UndoBtn.IsEnabled = editing && _history.CanUndoMerge;
+        bool hasText = !string.IsNullOrWhiteSpace(CurrentText);
+        TranslateBtn.IsEnabled = !_messageMode && hasText;
+        SearchBtn.IsEnabled = !_messageMode && hasText;
+        ResultBox.IsReadOnly = _messageMode || _previewing;
     }
 
     /// <summary>扩展槽位：表格识别/公式识别/二维码等后续功能在此注册按钮。</summary>
@@ -82,20 +298,92 @@ public partial class ResultWindow : Window
         ExtraActionsHost.Items.Add(btn);
     }
 
+    private void Original_Click(object sender, RoutedEventArgs e)
+    {
+        if (_messageMode) return;
+        if (!_previewing)
+        {
+            _draftText = ResultBox.Text;
+            _draftCaret = ResultBox.CaretIndex;
+            _previewing = true;
+            SetBoxTextInternal(_originalText, 0);
+        }
+        else
+        {
+            _previewing = false;
+            SetBoxTextInternal(_draftText, _draftCaret);
+        }
+        UpdateMeta();
+        UpdateButtonState();
+        FitHeight();
+    }
+
+    private void Merge_Click(object sender, RoutedEventArgs e)
+    {
+        if (_messageMode || _previewing) return;
+        string before = ResultBox.Text;
+        string merged = TextProcessingService.MergeLines(before);
+        if (merged == before) return;
+        // 合并作为一次可撤销编辑，记录在用户后续编辑之前
+        _history.Push(new ResultEditSnapshot(before, ResultBox.CaretIndex, true));
+        SetBoxTextInternal(merged, Math.Min(ResultBox.CaretIndex, merged.Length));
+        UpdateMeta();
+        UpdateButtonState();
+        FitHeight();
+        Native.ClampToScreen(this);
+    }
+
+    private void Undo_Click(object sender, RoutedEventArgs e) => Undo();
+
+    private void Undo()
+    {
+        if (_messageMode || _previewing || !_history.CanUndo) return;
+        var current = new ResultEditSnapshot(ResultBox.Text, ResultBox.CaretIndex, false);
+        if (!_history.Undo(current, out var restored)) return;
+        SetBoxTextInternal(restored.Text, restored.CaretIndex);
+        UpdateMeta();
+        UpdateButtonState();
+        FitHeight();
+        Native.ClampToScreen(this);
+    }
+
+    private void Redo()
+    {
+        if (_messageMode || _previewing || !_history.CanRedo) return;
+        var current = new ResultEditSnapshot(ResultBox.Text, ResultBox.CaretIndex, false);
+        if (!_history.Redo(current, out var restored)) return;
+        SetBoxTextInternal(restored.Text, restored.CaretIndex);
+        UpdateMeta();
+        UpdateButtonState();
+        FitHeight();
+        Native.ClampToScreen(this);
+    }
+
+    private bool TryCopyCurrent()
+    {
+        if (_messageMode) return false;
+        if (ClipboardService.TrySetText(CurrentText)) return true;
+        _controller.Toast("复制失败：剪贴板被占用");
+        return false;
+    }
+
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         // 复制静默完成，不弹确认提示；写入失败时给出提示
-        if (!ClipboardService.TrySetText(CurrentText))
-            _controller.Toast("复制失败：剪贴板被占用");
+        TryCopyCurrent();
     }
 
-    private void Translate_Click(object sender, RoutedEventArgs e)
+    private void TranslateCurrent()
     {
+        if (_messageMode || string.IsNullOrWhiteSpace(CurrentText)) return;
         _controller.TranslateText(CurrentText, Native.WindowRect(this));
     }
 
+    private void Translate_Click(object sender, RoutedEventArgs e) => TranslateCurrent();
+
     private void Search_Click(object sender, RoutedEventArgs e)
     {
+        if (_messageMode) return;
         var text = CurrentText.Trim();
         if (string.IsNullOrEmpty(text)) return;
         try
@@ -110,18 +398,64 @@ public partial class ResultWindow : Window
         }
     }
 
+    private void Retry_Click(object sender, RoutedEventArgs e)
+    {
+        var action = _retryAction;
+        _retryAction = null;
+        action?.Invoke();
+        Close();
+    }
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var action = _openSettingsAction;
+        _openSettingsAction = null;
+        action?.Invoke();
+        Close();
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Pin_Changed(object sender, RoutedEventArgs e) => Topmost = PinBtn.IsChecked == true;
 
-    /// <summary>Esc 关闭（与截图遮罩语义一致：取消）。</summary>
+    /// <summary>
+    /// 结果窗快捷键（仅窗口有焦点时生效，不注册全局热键）：
+    /// Ctrl+Enter 复制可见全文并关闭（失败保留窗口）；Ctrl+T 翻译可见全文；Esc 关闭；
+    /// 保留 Enter 换行、Ctrl+C 复制选区、Ctrl+Z 撤销编辑（合并与编辑按顺序撤销）。
+    /// 输入法选词时优先交给输入法处理。
+    /// </summary>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (e.Key == Key.Escape)
-        {
+        bool ime = e.Key == Key.ImeProcessed; // 输入法正在选词/组合时优先让输入法处理
+        var action = ResolveShortcut(e.Key, Keyboard.Modifiers, ime,
+            _messageMode, _previewing);
+        if (action != ResultShortcut.None && HandleShortcut(action))
             e.Handled = true;
-            Close();
+    }
+
+    internal bool HandleShortcut(ResultShortcut action)
+    {
+        switch (action)
+        {
+            case ResultShortcut.Close:
+                Close();
+                return true;
+            case ResultShortcut.CopyAndClose:
+                if (TryCopyCurrent()) Close();
+                return true;
+            case ResultShortcut.Translate:
+                if (!_messageMode && !string.IsNullOrWhiteSpace(CurrentText))
+                    TranslateCurrent();
+                return true;
+            case ResultShortcut.Undo:
+                Undo();
+                return true;
+            case ResultShortcut.Redo:
+                Redo();
+                return true;
+            default:
+                return false;
         }
     }
 

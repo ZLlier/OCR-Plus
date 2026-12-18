@@ -195,6 +195,28 @@ public class HotkeyTests
     }
 
     [Fact]
+    public void ApplyInitial_NewScreenshotTranslateConflict_OnlyDisablesNewAction()
+    {
+        TestUtil.RunSta(() =>
+        {
+            using var window = new HiddenWindow();
+            using var manager = new HotkeyManager(window.Handle);
+            using var set = new HotkeySet(manager);
+
+            bool allOk = set.ApplyInitial(B(
+                ("截图识别", "Ctrl+Alt+Shift+F9", () => { }),
+                ("截图翻译", "ctrl+alt+shift+f9", () => { }), // 新动作冲突/被占用
+                ("剪贴板图片识别", "Ctrl+Alt+Shift+F10", () => { })), out var errors);
+
+            Assert.False(allOk);
+            Assert.Contains(errors, e => e.Contains("截图翻译"));
+            Assert.Contains(set.Active, b => b.Name == "截图识别");
+            Assert.Contains(set.Active, b => b.Name == "剪贴板图片识别");
+            Assert.DoesNotContain(set.Active, b => b.Name == "截图翻译");
+        });
+    }
+
+    [Fact]
     public void TryReplace_EmptyDisablesAll_ReleasesOldRegistrations()
     {
         TestUtil.RunSta(() =>

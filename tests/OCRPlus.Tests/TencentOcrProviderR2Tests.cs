@@ -451,9 +451,11 @@ public class TencentOcrProviderR2Tests : IDisposable
         var provider = new TencentOcrProvider(new TencentKeys(),
             OcrProfileCatalog.GetRequired(OcrProfileCatalog.TencentGeneralBasic));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.RecognizeAsync(new byte[] { 1 }, CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.ValidateCredentialsAsync(CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.TestProfileAsync(OcrTestSample.Png, CancellationToken.None));
+        await Assert.ThrowsAsync<ProviderException>(() => provider.RecognizeAsync(new byte[] { 1 }, CancellationToken.None));
+        var exValidate = await Assert.ThrowsAsync<ProviderException>(() => provider.ValidateCredentialsAsync(CancellationToken.None));
+        Assert.Equal("missing_config", exValidate.ErrorCode);
+        var exTest = await Assert.ThrowsAsync<ProviderException>(() => provider.TestProfileAsync(OcrTestSample.Png, CancellationToken.None));
+        Assert.Equal("missing_config", exTest.ErrorCode);
         Assert.Equal(0, calls);
     }
 }

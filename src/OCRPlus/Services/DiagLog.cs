@@ -20,10 +20,11 @@ internal static class DiagLog
         Path.Combine(Path.GetTempPath(), "ocrplus_diag.log");
 
     /// <summary>
-    /// 记录一条脱敏诊断事件。参数均为元数据（操作类型/耗时/长度/服务商/错误码），不得传入正文。
+    /// 记录一条脱敏诊断事件。参数均为元数据（操作类型/耗时/长度/服务商/错误码/接口 ID），不得传入正文。
+    /// 操作类型区分：ocr（识别调用）、ocr_auth（鉴权）、ocr_test（接口测试）、translate、selection 等。
     /// </summary>
     public static void Log(string operation, long? durationMs = null, int? length = null,
-        string? provider = null, string? errorCode = null)
+        string? provider = null, string? errorCode = null, string? interfaceId = null)
     {
         if (!Enabled) return;
         try
@@ -36,6 +37,7 @@ internal static class DiagLog
             if (durationMs is { } d) parts.Add("durationMs=" + d);
             if (length is { } l) parts.Add("length=" + l);
             if (!string.IsNullOrEmpty(provider)) parts.Add("provider=" + provider);
+            if (!string.IsNullOrEmpty(interfaceId)) parts.Add("iface=" + interfaceId);
             if (!string.IsNullOrEmpty(errorCode)) parts.Add("errorCode=" + errorCode);
 
             lock (Gate)

@@ -9,8 +9,11 @@ public static class ProviderFactory
 
     /// <summary>同一份凭据复用同一个服务商实例（鉴权状态随之复用）；凭据、接口配置或服务商变化时自动切换。</summary>
     public static IOcrProvider CreateOcrProvider(Services.AppConfig cfg)
+        => CreateOcrProvider(cfg, ResolveOcrProfileId(cfg));
+
+    /// <summary>按指定内置产品 ID 创建 OCR 服务商（R3 场景/备用接口使用；配置快照需在请求开始时捕获）。</summary>
+    public static IOcrProvider CreateOcrProvider(Services.AppConfig cfg, string profileId)
     {
-        string profileId = ResolveOcrProfileId(cfg);
         if (!OcrProfileCatalog.TryGet(profileId, out var endpoint))
             throw new InvalidOperationException($"不支持的 OCR 接口配置：{profileId}");
 

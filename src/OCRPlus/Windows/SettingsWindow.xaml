@@ -66,6 +66,33 @@
                 </StackPanel>
                 <TextBlock x:Name="OcrActionStatus" Margin="0,8,0,0" FontSize="12" Foreground="#888" TextWrapping="Wrap"/>
                 <TextBlock x:Name="OcrLastTestText" Margin="0,4,0,0" FontSize="12" Foreground="#888" TextWrapping="Wrap"/>
+
+                <!-- R3 场景与备用接口 -->
+                <Border Height="1" Background="#EEF1F5" Margin="0,12,0,10"/>
+                <TextBlock Text="场景与备用接口（场景留空继承默认）" FontSize="12.5" Foreground="#555" FontWeight="SemiBold"/>
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock Text="截图接口" VerticalAlignment="Center" FontSize="13" Width="120"/>
+                    <ComboBox x:Name="ScreenshotProductCb" Height="28"
+                              SelectionChanged="SceneProfile_SelectionChanged"/>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock Text="剪贴板接口" VerticalAlignment="Center" FontSize="13" Width="120"/>
+                    <ComboBox x:Name="ClipboardProductCb" Height="28"
+                              SelectionChanged="SceneProfile_SelectionChanged"/>
+                </DockPanel>
+                <CheckBox x:Name="FallbackEnableCb"
+                          Content="主接口不可用时启用备用接口（仅限已核实的额度/配额错误）"
+                          FontSize="12.5" Margin="0,10,0,0"
+                          Checked="FallbackEnable_Changed" Unchecked="FallbackEnable_Changed"/>
+                <DockPanel Margin="0,6,0,0">
+                    <TextBlock Text="备用接口" VerticalAlignment="Center" FontSize="12" Foreground="#555" Width="120"/>
+                    <ComboBox x:Name="FallbackProductCb" Height="28"
+                              SelectionChanged="FallbackProduct_SelectionChanged"/>
+                </DockPanel>
+                <TextBlock x:Name="FallbackHintText" FontSize="11" Foreground="#888"
+                           TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <TextBlock Text="提示：场景/备用接口与「产品接口」共用同一测试状态；可先在「产品接口」中选中目标产品点击「测试此接口」，通过后再指定为场景或备用。"
+                           FontSize="11" Foreground="#999" TextWrapping="Wrap" Margin="0,4,0,0"/>
             </StackPanel>
         </GroupBox>
 
@@ -111,6 +138,11 @@
                              PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="点击后按组合键"/>
                 </DockPanel>
                 <DockPanel Margin="0,8,0,0">
+                    <TextBlock Text="截图翻译" VerticalAlignment="Center" FontSize="13" Width="160"/>
+                    <TextBox x:Name="ScreenshotTranslateHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
+                             PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="框选后识别并直接打开翻译窗；留空禁用"/>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
                     <TextBlock Text="剪贴板图片识别" VerticalAlignment="Center" FontSize="13" Width="160"/>
                     <TextBox x:Name="ClipboardHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
                              PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
@@ -127,6 +159,8 @@
         <GroupBox Header="常规" Padding="12" Margin="0,14,0,0">
             <StackPanel>
                 <CheckBox x:Name="AutoCopyCb" Content="识别后自动复制到剪贴板（不弹结果窗）" FontSize="13" Margin="0,2"/>
+                <CheckBox x:Name="ShowProgressHintCb" Content="显示识别进度提示（超过 300ms 延迟出现，可取消/重试）"
+                          FontSize="13" Margin="0,10,0,2"/>
                 <CheckBox x:Name="AutoStartCb" Content="开机自启动（写入当前用户启动项）" FontSize="13" Margin="0,10,0,2"/>
             </StackPanel>
         </GroupBox>

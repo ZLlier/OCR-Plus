@@ -87,6 +87,7 @@ public static class ConfigTransfer
         public OcrProfileSettings Ocr { get; set; } = new();
         public HotkeySettings Hotkeys { get; set; } = new();
         public bool AutoCopyAfterOcr { get; set; }
+        public bool ShowProgressHint { get; set; }
         public bool AutoStart { get; set; }
     }
 
@@ -100,6 +101,7 @@ public static class ConfigTransfer
         public OcrProfileSettings Ocr { get; set; } = new();
         public HotkeySettings Hotkeys { get; set; } = new();
         public bool AutoCopyAfterOcr { get; set; }
+        public bool ShowProgressHint { get; set; }
         public bool AutoStart { get; set; }
     }
 
@@ -336,10 +338,12 @@ public static class ConfigTransfer
         result.Hotkeys = new HotkeySettings
         {
             ScreenshotOcr = imp.Hotkeys.ScreenshotOcr,
+            ScreenshotTranslate = imp.Hotkeys.ScreenshotTranslate,
             ClipboardOcr = imp.Hotkeys.ClipboardOcr,
             TranslateSelection = imp.Hotkeys.TranslateSelection,
         };
         result.AutoCopyAfterOcr = imp.AutoCopyAfterOcr;
+        result.ShowProgressHint = imp.ShowProgressHint;
         result.AutoStart = imp.AutoStart;
         result.FirstRunDone = l.FirstRunDone;
 
@@ -360,17 +364,11 @@ public static class ConfigTransfer
         }
         // 否则保留本地凭据（上面 result = l.Clone() 已复制）
 
-        // 跨服务商备用接口未经本机确认保持关闭
-        if (result.Ocr.EnableFallback)
+        // 跨服务商备用接口未经本机确认保持关闭（任一场景主接口与备用服务商不同都算跨服务商）
+        if (result.Ocr.EnableFallback && OcrProfileResolver.IsCrossProviderFallback(result))
         {
-            OcrProfileCatalog.TryGetProvider(result.Ocr.DefaultProfileId, out string defProvider);
-            OcrProfileCatalog.TryGetProvider(result.Ocr.FallbackProfileId, out string fbProvider);
-            if (!string.IsNullOrEmpty(defProvider) && !string.IsNullOrEmpty(fbProvider) &&
-                defProvider != fbProvider)
-            {
-                result.Ocr.EnableFallback = false;
-                notices.Add("导入的备用接口属于跨服务商，未经本机确认已保持关闭。");
-            }
+            result.Ocr.EnableFallback = false;
+            notices.Add("导入的备用接口属于跨服务商，未经本机确认已保持关闭。");
         }
 
         var finalNorm = ConfigMigration.Normalize(result);
@@ -392,9 +390,15 @@ public static class ConfigTransfer
         sb.AppendLine($"截图接口：{ProfileOrInherit(t.Ocr.ScreenshotProfileId)}");
         sb.AppendLine($"剪贴板接口：{ProfileOrInherit(t.Ocr.ClipboardProfileId)}");
         sb.AppendLine($"备用接口：{FallbackText(t)}");
-        sb.AppendLine($"热键：截图={t.Hotkeys.ScreenshotOcr}，剪贴板={t.Hotkeys.ClipboardOcr}，划词={t.Hotkeys.TranslateSelection}");
+        if (t.Ocr.EnableFallback && !string.IsNullOrWhiteSpace(t.Ocr.FallbackProfileId))
+        {
+            sb.AppendLine(
+                $"备用接口提示：仅对已核实的额度/配额错误码切换，会把当前图片再次发送给「{OcrProfileCatalog.FullDisplayName(t.Ocr.FallbackProfileId)}」，可能产生额外费用；免费额度用完后也可能直接计费，不保证切换。");
+        }
+        sb.AppendLine($"热键：截图={t.Hotkeys.ScreenshotOcr}，截图翻译={t.Hotkeys.ScreenshotTranslate}，剪贴板={t.Hotkeys.ClipboardOcr}，划词={t.Hotkeys.TranslateSelection}");
         sb.AppendLine($"开机自启动：{OnOff(t.AutoStart)}");
         sb.AppendLine($"识别后自动复制：{OnOff(t.AutoCopyAfterOcr)}");
+        sb.AppendLine($"显示识别进度提示：{OnOff(t.ShowProgressHint)}");
         sb.AppendLine($"密钥处理：{(includesCredentials ? "将替换为导入文件中的 API 凭据" : "保留本机现有 API 凭据")}");
         foreach (var n in notices)
             sb.AppendLine("注意：" + n);
@@ -409,14 +413,25 @@ public static class ConfigTransfer
         var missing = new List<string>();
         var c = ConfigMigration.Normalize(cfg.Clone()).Config ?? cfg;
 
-        OcrProfileCatalog.TryGetProvider(c.Ocr.DefaultProfileId, out string ocrProvider);
-        if (string.IsNullOrEmpty(ocrProvider)) ocrProvider = OcrProfileCatalog.NormalizeProvider(c.OcrProvider) ?? "Baidu";
+        var ocrProviders = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string id in OcrProfileResolver.ResolveEffectivePrimaryIds(c))
+        {
+            if (OcrProfileCatalog.TryGetProvider(id, out string p)) ocrProviders.Add(p);
+        }
+        if (c.Ocr.EnableFallback && !string.IsNullOrWhiteSpace(c.Ocr.FallbackProfileId) &&
+            OcrProfileCatalog.TryGetProvider(c.Ocr.FallbackProfileId, out string fbProvider))
+            ocrProviders.Add(fbProvider);
+        if (ocrProviders.Count == 0)
+        {
+            string legacy = OcrProfileCatalog.NormalizeProvider(c.OcrProvider) ?? "Baidu";
+            ocrProviders.Add(legacy);
+        }
 
-        bool baiduOcrMissing = ocrProvider == "Baidu" &&
+        bool baiduOcrMissing = ocrProviders.Contains("Baidu") &&
             (string.IsNullOrWhiteSpace(c.Baidu.OcrApiKey) || string.IsNullOrWhiteSpace(c.Baidu.OcrSecretKey));
         bool baiduTranslateMissing = c.TranslateProvider != "Tencent" &&
             (string.IsNullOrWhiteSpace(c.Baidu.TranslateAppId) || string.IsNullOrWhiteSpace(c.Baidu.TranslateSecretKey));
-        bool tencentNeeded = ocrProvider == "Tencent" || c.TranslateProvider == "Tencent";
+        bool tencentNeeded = ocrProviders.Contains("Tencent") || c.TranslateProvider == "Tencent";
         bool tencentMissing = tencentNeeded &&
             (string.IsNullOrWhiteSpace(c.Tencent.SecretId) || string.IsNullOrWhiteSpace(c.Tencent.SecretKey));
 
@@ -522,10 +537,12 @@ public static class ConfigTransfer
         Hotkeys = new HotkeySettings
         {
             ScreenshotOcr = c.Hotkeys.ScreenshotOcr,
+            ScreenshotTranslate = c.Hotkeys.ScreenshotTranslate,
             ClipboardOcr = c.Hotkeys.ClipboardOcr,
             TranslateSelection = c.Hotkeys.TranslateSelection,
         },
         AutoCopyAfterOcr = c.AutoCopyAfterOcr,
+        ShowProgressHint = c.ShowProgressHint,
         AutoStart = c.AutoStart,
     };
 
@@ -550,10 +567,12 @@ public static class ConfigTransfer
         Hotkeys = new HotkeySettings
         {
             ScreenshotOcr = c.Hotkeys.ScreenshotOcr,
+            ScreenshotTranslate = c.Hotkeys.ScreenshotTranslate,
             ClipboardOcr = c.Hotkeys.ClipboardOcr,
             TranslateSelection = c.Hotkeys.TranslateSelection,
         },
         AutoCopyAfterOcr = c.AutoCopyAfterOcr,
+        ShowProgressHint = c.ShowProgressHint,
         AutoStart = c.AutoStart,
     };
 
@@ -567,6 +586,7 @@ public static class ConfigTransfer
         Ocr = p.Ocr ?? new OcrProfileSettings(),
         Hotkeys = p.Hotkeys ?? new HotkeySettings(),
         AutoCopyAfterOcr = p.AutoCopyAfterOcr,
+        ShowProgressHint = p.ShowProgressHint,
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };
@@ -581,6 +601,7 @@ public static class ConfigTransfer
         Ocr = p.Ocr ?? new OcrProfileSettings(),
         Hotkeys = p.Hotkeys ?? new HotkeySettings(),
         AutoCopyAfterOcr = p.AutoCopyAfterOcr,
+        ShowProgressHint = p.ShowProgressHint,
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };

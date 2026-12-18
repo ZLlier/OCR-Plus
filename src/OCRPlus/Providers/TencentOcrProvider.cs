@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using OCRPlus.Services;
 using System.Text.Json;
 
 namespace OCRPlus.Providers;
@@ -70,18 +72,30 @@ public sealed class TencentOcrProvider : IOcrProvider
     public async Task<string> ValidateCredentialsAsync(CancellationToken ct)
     {
         EnsureKeys();
+        var sw = Stopwatch.StartNew();
         try
         {
             var body = new Dictionary<string, object> { ["ImageBase64"] = "" };
             await TencentCloudClient.CallAsync(
                 "ocr", "ocr.tencentcloudapi.com", _endpoint.Endpoint, _endpoint.ApiVersion,
                 _endpoint.DefaultRegion, body, _keys, ct);
+            sw.Stop();
+            DiagLog.Log("ocr_auth", sw.ElapsedMilliseconds, null, Name, "ok", _endpoint.Id);
             return "凭据有效";
         }
         catch (ProviderException ex) when (!IsAuthFailure(ex.ErrorCode) &&
                                            !string.Equals(ex.ErrorCode, "invalid_response", StringComparison.OrdinalIgnoreCase))
         {
+            sw.Stop();
+            DiagLog.Log("ocr_auth", sw.ElapsedMilliseconds, null, Name, "ok", _endpoint.Id);
             return "凭据有效（鉴权通过，未执行识别）";
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            string code = ex is ProviderException pe ? pe.ErrorCode : ex.GetType().Name;
+            DiagLog.Log("ocr_auth", sw.ElapsedMilliseconds, null, Name, code, _endpoint.Id);
+            throw;
         }
     }
 
@@ -90,10 +104,23 @@ public sealed class TencentOcrProvider : IOcrProvider
     {
         EnsureKeys();
         EnsureValidSample(sampleImagePng);
-        string text = await RecognizeAsync(sampleImagePng, ct);
-        if (string.IsNullOrWhiteSpace(text) || !text.Any(char.IsLetterOrDigit))
-            throw new ProviderException("empty_result", "接口返回空结果，未通过测试");
-        return $"接口测试通过（识别返回 {text.Length} 字）";
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            string text = await RecognizeAsync(sampleImagePng, ct);
+            if (string.IsNullOrWhiteSpace(text) || !text.Any(char.IsLetterOrDigit))
+                throw new ProviderException("empty_result", "接口返回空结果，未通过测试");
+            sw.Stop();
+            DiagLog.Log("ocr_test", sw.ElapsedMilliseconds, text.Length, Name, "ok", _endpoint.Id);
+            return $"接口测试通过（识别返回 {text.Length} 字）";
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            string code = ex is ProviderException pe ? pe.ErrorCode : ex.GetType().Name;
+            DiagLog.Log("ocr_test", sw.ElapsedMilliseconds, null, Name, code, _endpoint.Id);
+            throw;
+        }
     }
 
     private static bool IsAuthFailure(string code) =>
@@ -109,6 +136,6 @@ public sealed class TencentOcrProvider : IOcrProvider
     private void EnsureKeys()
     {
         if (string.IsNullOrEmpty(_keys.SecretId) || string.IsNullOrEmpty(_keys.SecretKey))
-            throw new InvalidOperationException("尚未配置腾讯云 SecretId / SecretKey，请到设置中填写");
+            throw new ProviderException("missing_config", "尚未配置腾讯云 SecretId / SecretKey，请到设置中填写");
     }
 }

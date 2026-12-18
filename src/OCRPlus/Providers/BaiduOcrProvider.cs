@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using OCRPlus.Services;
 using System.Text.Json;
 
 namespace OCRPlus.Providers;
@@ -38,7 +40,7 @@ public sealed class BaiduOcrProvider : IOcrProvider
         if (!_endpoint.AllowedParams.Contains("image", StringComparer.Ordinal))
             throw new ProviderException("invalid_endpoint", $"接口 {_endpoint.Id} 未允许 image 参数");
         string key = CredentialKey(_keys);
-        string token = await GetTokenAsync(key, forceRefresh: false, failedToken: null, ct);
+        string token = await GetTokenAsync(key, forceRefresh: false, failedToken: null, _endpoint.Id, ct);
 
         for (int attempt = 0; ; attempt++)
         {
@@ -49,7 +51,7 @@ public sealed class BaiduOcrProvider : IOcrProvider
             bool tokenInvalid = errorCode is "110" or "111";
             if (tokenInvalid && attempt == 0)
             {
-                token = await GetTokenAsync(key, forceRefresh: true, failedToken: token, ct);
+                token = await GetTokenAsync(key, forceRefresh: true, failedToken: token, _endpoint.Id, ct);
                 continue;
             }
             throw new ProviderException(errorCode, $"百度OCR错误 {errorCode}：{errorMessage}");
@@ -60,7 +62,7 @@ public sealed class BaiduOcrProvider : IOcrProvider
     public async Task<string> ValidateCredentialsAsync(CancellationToken ct)
     {
         EnsureKeys();
-        await GetTokenAsync(CredentialKey(_keys), forceRefresh: false, failedToken: null, ct);
+        await GetTokenAsync(CredentialKey(_keys), forceRefresh: false, failedToken: null, _endpoint.Id, ct);
         return "凭据有效";
     }
 
@@ -69,10 +71,23 @@ public sealed class BaiduOcrProvider : IOcrProvider
     {
         EnsureKeys();
         EnsureValidSample(sampleImagePng);
-        string text = await RecognizeAsync(sampleImagePng, ct);
-        if (string.IsNullOrWhiteSpace(text) || !text.Any(char.IsLetterOrDigit))
-            throw new ProviderException("empty_result", "接口返回空结果，未通过测试");
-        return $"接口测试通过（识别返回 {text.Length} 字）";
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            string text = await RecognizeAsync(sampleImagePng, ct);
+            if (string.IsNullOrWhiteSpace(text) || !text.Any(char.IsLetterOrDigit))
+                throw new ProviderException("empty_result", "接口返回空结果，未通过测试");
+            sw.Stop();
+            DiagLog.Log("ocr_test", sw.ElapsedMilliseconds, text.Length, Name, "ok", _endpoint.Id);
+            return $"接口测试通过（识别返回 {text.Length} 字）";
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            string code = ex is ProviderException pe ? pe.ErrorCode : ex.GetType().Name;
+            DiagLog.Log("ocr_test", sw.ElapsedMilliseconds, null, Name, code, _endpoint.Id);
+            throw;
+        }
     }
 
     private static void EnsureValidSample(byte[]? sample)
@@ -156,7 +171,8 @@ public sealed class BaiduOcrProvider : IOcrProvider
         return result;
     }
 
-    private async Task<string> GetTokenAsync(string key, bool forceRefresh, string? failedToken, CancellationToken ct)
+    private async Task<string> GetTokenAsync(string key, bool forceRefresh, string? failedToken,
+        string interfaceId, CancellationToken ct)
     {
         Task<string> refresh;
         lock (AuthGate)
@@ -180,7 +196,7 @@ public sealed class BaiduOcrProvider : IOcrProvider
             // 并发首次请求共享同一个刷新任务
             if (_authRefresh == null)
             {
-                var task = FetchTokenAsync(key, _keys.OcrApiKey, _keys.OcrSecretKey);
+                var task = FetchTokenAsync(key, _keys.OcrApiKey, _keys.OcrSecretKey, interfaceId);
                 _authRefresh = task;
                 refresh = task;
                 // 任务完成后清理（在赋值之后注册，避免同步完成时先于赋值执行）
@@ -202,50 +218,63 @@ public sealed class BaiduOcrProvider : IOcrProvider
         return await refresh.WaitAsync(ct);
     }
 
-    private async Task<string> FetchTokenAsync(string key, string apiKey, string secretKey)
+    private async Task<string> FetchTokenAsync(string key, string apiKey, string secretKey, string interfaceId)
     {
-        var url = "https://aip.baidubce.com/oauth/2.0/token" +
-                  $"?grant_type=client_credentials&client_id={Uri.EscapeDataString(apiKey)}" +
-                  $"&client_secret={Uri.EscapeDataString(secretKey)}";
-        var json = await _http.GetStringAsync(url, CancellationToken.None);
-
-        JsonDocument doc;
+        var sw = Stopwatch.StartNew();
         try
         {
-            doc = JsonDocument.Parse(json);
-        }
-        catch (JsonException)
-        {
-            throw new ProviderException("invalid_response", "百度鉴权返回无效响应");
-        }
+            var url = "https://aip.baidubce.com/oauth/2.0/token" +
+                      $"?grant_type=client_credentials&client_id={Uri.EscapeDataString(apiKey)}" +
+                      $"&client_secret={Uri.EscapeDataString(secretKey)}";
+            var json = await _http.GetStringAsync(url, CancellationToken.None);
 
-        using (doc)
-        {
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            JsonDocument doc;
+            try
+            {
+                doc = JsonDocument.Parse(json);
+            }
+            catch (JsonException)
+            {
                 throw new ProviderException("invalid_response", "百度鉴权返回无效响应");
-            if (root.TryGetProperty("error", out var err))
-            {
-                var errCode = err.ValueKind == JsonValueKind.String ? err.GetString() ?? "auth_error" : err.GetRawText();
-                throw new ProviderException(errCode, $"百度鉴权失败：{errCode}");
             }
-            var token = root.TryGetProperty("access_token", out var t) && t.ValueKind == JsonValueKind.String
-                ? t.GetString() : null;
-            if (string.IsNullOrEmpty(token))
-                throw new ProviderException("auth_error", "百度鉴权失败：响应缺少 access_token");
-            int expiresIn = root.TryGetProperty("expires_in", out var e) && e.ValueKind == JsonValueKind.Number
-                ? (e.TryGetInt32(out int seconds) ? seconds : 0) : 0;
 
-            lock (AuthGate)
+            using (doc)
             {
-                // 只写入与当前凭据匹配的状态（防止旧凭据的刷新结果覆盖新凭据）
-                if (_authKey == key)
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                    throw new ProviderException("invalid_response", "百度鉴权返回无效响应");
+                if (root.TryGetProperty("error", out var err))
                 {
-                    _authToken = token;
-                    _authExpiry = DateTime.UtcNow.AddSeconds(expiresIn - 60);
+                    var errCode = err.ValueKind == JsonValueKind.String ? err.GetString() ?? "auth_error" : err.GetRawText();
+                    throw new ProviderException(errCode, $"百度鉴权失败：{errCode}");
                 }
+                var token = root.TryGetProperty("access_token", out var t) && t.ValueKind == JsonValueKind.String
+                    ? t.GetString() : null;
+                if (string.IsNullOrEmpty(token))
+                    throw new ProviderException("auth_error", "百度鉴权失败：响应缺少 access_token");
+                int expiresIn = root.TryGetProperty("expires_in", out var e) && e.ValueKind == JsonValueKind.Number
+                    ? (e.TryGetInt32(out int seconds) ? seconds : 0) : 0;
+
+                lock (AuthGate)
+                {
+                    // 只写入与当前凭据匹配的状态（防止旧凭据的刷新结果覆盖新凭据）
+                    if (_authKey == key)
+                    {
+                        _authToken = token;
+                        _authExpiry = DateTime.UtcNow.AddSeconds(expiresIn - 60);
+                    }
+                }
+                sw.Stop();
+                DiagLog.Log("ocr_auth", sw.ElapsedMilliseconds, null, Name, "ok", interfaceId);
+                return token;
             }
-            return token;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            string code = ex is ProviderException pe ? pe.ErrorCode : ex.GetType().Name;
+            DiagLog.Log("ocr_auth", sw.ElapsedMilliseconds, null, Name, code, interfaceId);
+            throw;
         }
     }
 
@@ -255,7 +284,7 @@ public sealed class BaiduOcrProvider : IOcrProvider
     private void EnsureKeys()
     {
         if (string.IsNullOrEmpty(_keys.OcrApiKey) || string.IsNullOrEmpty(_keys.OcrSecretKey))
-            throw new InvalidOperationException("尚未配置百度 OCR 的 API Key / Secret Key，请到设置中填写");
+            throw new ProviderException("missing_config", "尚未配置百度 OCR 的 API Key / Secret Key，请到设置中填写");
     }
 
     /// <summary>清除共享鉴权缓存（测试与配置失效时使用）。</summary>

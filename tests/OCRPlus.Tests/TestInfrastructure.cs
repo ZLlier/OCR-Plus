@@ -1,8 +1,10 @@
 using System.IO;
 using System.Net.Http;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
 using OCRPlus.Providers;
+using OCRPlus.Services;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 
@@ -25,6 +27,15 @@ internal static class TestUtil
         thread.Join();
         if (captured != null)
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(captured).Throw();
+    }
+
+    public static void EnsureApp()
+    {
+        if (System.Windows.Application.Current == null)
+        {
+            var app = new OCRPlus.App();
+            app.InitializeComponent();
+        }
     }
 
     public static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -113,4 +124,27 @@ internal sealed class FakeTranslateProvider : ITranslateProvider
     }
 
     public Task<string> TestAsync(CancellationToken ct) => Task.FromResult("ok");
+}
+
+internal sealed class TestClipboardBackend : IClipboardBackend
+{
+    public uint Sequence;
+    public string? Text;
+    public byte[]? ImagePng { get; set; }
+    public bool Busy;
+    public int SetAttempts;
+
+    public uint GetSequenceNumber() => Sequence;
+
+    public void SetText(string text)
+    {
+        SetAttempts++;
+        if (Busy) throw new COMException("CLIPBRD_E_CANT_OPEN");
+        Sequence++;
+        Text = text;
+    }
+
+    public string? GetText() => Text;
+
+    public byte[]? GetImagePng() => ImagePng;
 }

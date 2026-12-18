@@ -413,4 +413,69 @@ public class OcrTestStatusStoreTests : IDisposable
         OcrTestStatusStore.Clear();
         Assert.Null(OcrTestStatusStore.Get(OcrTestStatusStore.BuildKey(def, import.Config)));
     }
+
+    [Fact]
+    public void SaveGate_SceneProfiles_RequireTest_AndInheritOrClearAllowsSave()
+    {
+        OcrTestStatusStore.Clear();
+        var applied = Cfg(OcrProfileCatalog.BaiduGeneralBasic);
+
+        var draft = applied.Clone();
+        draft.Ocr.ScreenshotProfileId = OcrProfileCatalog.BaiduAccurate;
+        Assert.NotNull(OcrTestStatusStore.GetSaveBlockReason(applied, draft));
+        OcrTestStatusStore.MarkPassed(
+            OcrTestStatusStore.BuildKey(OcrProfileCatalog.GetRequired(OcrProfileCatalog.BaiduAccurate), draft),
+            "screenshot ok");
+        Assert.Null(OcrTestStatusStore.GetSaveBlockReason(applied, draft));
+
+        var withClipboard = draft.Clone();
+        withClipboard.Ocr.ClipboardProfileId = OcrProfileCatalog.TencentGeneralAccurate;
+        Assert.NotNull(OcrTestStatusStore.GetSaveBlockReason(applied, withClipboard));
+        OcrTestStatusStore.MarkPassed(
+            OcrTestStatusStore.BuildKey(OcrProfileCatalog.GetRequired(OcrProfileCatalog.TencentGeneralAccurate), withClipboard),
+            "clipboard ok");
+        Assert.Null(OcrTestStatusStore.GetSaveBlockReason(applied, withClipboard));
+
+        // 场景留空 = 继承默认；默认接口与凭据未变时无需额外测试
+        var inherited = applied.Clone();
+        inherited.Ocr.ScreenshotProfileId = "";
+        inherited.Ocr.ClipboardProfileId = "";
+        Assert.Null(OcrTestStatusStore.GetSaveBlockReason(applied, inherited));
+
+        // 已生效场景接口对应凭据变更后需要重新测试；场景改回继承不再使用该服务商时允许保存
+        var appliedScene = applied.Clone();
+        appliedScene.Ocr.ScreenshotProfileId = OcrProfileCatalog.TencentGeneralAccurate;
+        var changedCreds = appliedScene.Clone();
+        changedCreds.Tencent.SecretId = "sid-new";
+        Assert.NotNull(OcrTestStatusStore.GetSaveBlockReason(appliedScene, changedCreds));
+        OcrTestStatusStore.MarkPassed(
+            OcrTestStatusStore.BuildKey(OcrProfileCatalog.GetRequired(OcrProfileCatalog.TencentGeneralAccurate), changedCreds),
+            "scene new key ok");
+        Assert.Null(OcrTestStatusStore.GetSaveBlockReason(appliedScene, changedCreds));
+
+        var sceneCleared = changedCreds.Clone();
+        sceneCleared.Ocr.ScreenshotProfileId = "";
+        Assert.Null(OcrTestStatusStore.GetSaveBlockReason(appliedScene, sceneCleared));
+    }
+
+    [Fact]
+    public void SaveGate_DefaultChangeWithSceneOverride_RequiresBothUntestedInterfaces()
+    {
+        OcrTestStatusStore.Clear();
+        var applied = Cfg(OcrProfileCatalog.BaiduGeneralBasic);
+        var draft = applied.Clone();
+        draft.Ocr.DefaultProfileId = OcrProfileCatalog.BaiduAccurate;
+        draft.Ocr.ScreenshotProfileId = OcrProfileCatalog.TencentGeneralAccurate;
+
+        // 只测试默认新产品仍被未测试的截图接口阻止
+        OcrTestStatusStore.MarkPassed(
+            OcrTestStatusStore.BuildKey(OcrProfileCatalog.GetRequired(OcrProfileCatalog.BaiduAccurate), draft),
+            "default ok");
+        Assert.NotNull(OcrTestStatusStore.GetSaveBlockReason(applied, draft));
+
+        OcrTestStatusStore.MarkPassed(
+            OcrTestStatusStore.BuildKey(OcrProfileCatalog.GetRequired(OcrProfileCatalog.TencentGeneralAccurate), draft),
+            "screenshot ok");
+        Assert.Null(OcrTestStatusStore.GetSaveBlockReason(applied, draft));
+    }
 }

@@ -68,23 +68,34 @@ public static class OcrTestStatusStore
             return null;
         }
         if (a == null) return null; // 已生效配置无效的情况由启动/保存流程处理
-        if (!OcrProfileCatalog.TryGet(d.Ocr.DefaultProfileId, out var def))
-            return $"未知的 OCR 接口配置：{d.Ocr.DefaultProfileId}";
 
         const string blockMessage = "已更改 OCR 接口或凭据，请先点击「测试此接口」并测试通过后再保存。";
 
-        bool defaultChanged = !string.Equals(a.Ocr.DefaultProfileId, d.Ocr.DefaultProfileId, StringComparison.Ordinal);
-        bool defaultCredsChanged = CredentialsChangedFor(a, d, def.Provider);
-        if (defaultChanged || defaultCredsChanged)
+        if (!OcrProfileCatalog.TryGet(d.Ocr.DefaultProfileId, out var defaultDef))
+            return $"未知的 OCR 接口配置：{d.Ocr.DefaultProfileId}";
+
+        // 默认接口：一直生效；ID 或对应服务商凭据变化后需重新测试通过
+        if (RoleNeedsTest(a, d, defaultDef, a.Ocr.DefaultProfileId, d.Ocr.DefaultProfileId))
+            return blockMessage;
+
+        // 截图 / 剪贴板场景接口：仅在其非空（未继承默认）时单独校验
+        if (!string.IsNullOrWhiteSpace(d.Ocr.ScreenshotProfileId))
         {
-            if (!StatusPassed(def, d)) return blockMessage;
+            var def = OcrProfileCatalog.GetRequired(d.Ocr.ScreenshotProfileId);
+            if (RoleNeedsTest(a, d, def, a.Ocr.ScreenshotProfileId, d.Ocr.ScreenshotProfileId))
+                return blockMessage;
+        }
+        if (!string.IsNullOrWhiteSpace(d.Ocr.ClipboardProfileId))
+        {
+            var def = OcrProfileCatalog.GetRequired(d.Ocr.ClipboardProfileId);
+            if (RoleNeedsTest(a, d, def, a.Ocr.ClipboardProfileId, d.Ocr.ClipboardProfileId))
+                return blockMessage;
         }
 
-        // 备用接口：仅在启用时校验；关闭备用或未启用不阻止保存
+        // 备用接口：仅在启用时校验；关闭备用不阻止保存
         if (d.Ocr.EnableFallback && !string.IsNullOrWhiteSpace(d.Ocr.FallbackProfileId))
         {
-            if (!OcrProfileCatalog.TryGet(d.Ocr.FallbackProfileId, out var fallbackDef))
-                return $"未知的 OCR 接口配置：{d.Ocr.FallbackProfileId}";
+            var fallbackDef = OcrProfileCatalog.GetRequired(d.Ocr.FallbackProfileId);
             bool fallbackChanged = !a.Ocr.EnableFallback ||
                 !string.Equals(a.Ocr.FallbackProfileId, d.Ocr.FallbackProfileId, StringComparison.Ordinal);
             bool fallbackCredsChanged = CredentialsChangedFor(a, d, fallbackDef.Provider);
@@ -95,6 +106,16 @@ public static class OcrTestStatusStore
         }
 
         return null;
+    }
+
+    private static bool RoleNeedsTest(AppConfig a, AppConfig d, OcrEndpointDefinition def,
+        string? oldProfileId, string? newProfileId)
+    {
+        if (string.IsNullOrWhiteSpace(newProfileId)) return false;
+        bool idChanged = !string.Equals(oldProfileId, newProfileId, StringComparison.Ordinal);
+        bool credsChanged = CredentialsChangedFor(a, d, def.Provider);
+        if (!idChanged && !credsChanged) return false;
+        return !StatusPassed(def, d);
     }
 
     private static bool CredentialsChangedFor(AppConfig a, AppConfig d, string provider) =>
