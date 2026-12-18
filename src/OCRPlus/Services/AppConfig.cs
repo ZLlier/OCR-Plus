@@ -63,6 +63,7 @@ public class AppConfig
         {
             ScreenshotOcr = Hotkeys.ScreenshotOcr,
             ScreenshotTranslate = Hotkeys.ScreenshotTranslate,
+            RepeatLastRegion = Hotkeys.RepeatLastRegion,
             ClipboardOcr = Hotkeys.ClipboardOcr,
             TranslateSelection = Hotkeys.TranslateSelection,
         },
@@ -123,6 +124,9 @@ public class HotkeySettings
 
     /// <summary>截图翻译（识别后直接翻译），默认 Shift+F4</summary>
     public string ScreenshotTranslate { get; set; } = "Shift+F4";
+
+    /// <summary>重新识别上次区域（F3 固定区域重复识别），默认 Ctrl+Alt+R；可改键或留空禁用</summary>
+    public string RepeatLastRegion { get; set; } = "Ctrl+Alt+R";
 
     /// <summary>剪贴板图片识别</summary>
     public string ClipboardOcr { get; set; } = "Ctrl+Shift+F4";

@@ -143,6 +143,11 @@
                              PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="框选后识别并直接打开翻译窗；留空禁用"/>
                 </DockPanel>
                 <DockPanel Margin="0,8,0,0">
+                    <TextBlock Text="重新识别上次区域" VerticalAlignment="Center" FontSize="13" Width="160"/>
+                    <TextBox x:Name="RepeatLastRegionHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
+                             PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="按上次框选区域重新截取当前屏幕并识别；留空禁用"/>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
                     <TextBlock Text="剪贴板图片识别" VerticalAlignment="Center" FontSize="13" Width="160"/>
                     <TextBox x:Name="ClipboardHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
                              PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>

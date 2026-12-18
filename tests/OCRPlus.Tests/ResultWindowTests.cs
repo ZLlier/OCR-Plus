@@ -160,6 +160,33 @@ public class ResultWindowTests
                     if (w.IsVisible) w.Close();
                 }
 
+
+                // 有有效屏幕区域的结果显示“重新识别”：点击先关闭当前窗并触发重新截屏回调
+                int repeatCalls = 0;
+                var repeatWin = new ResultWindow(controller);
+                try
+                {
+                    repeatWin.ShowText("屏幕文本", new System.Drawing.Rectangle(100, 100, 300, 200),
+                        new OcrResult
+                        {
+                            Outcome = OcrOutcome.Success,
+                            Text = "屏幕文本",
+                            ProviderDisplayName = "百度智能云 · 通用文字识别（标准版）",
+                            DurationMs = 100,
+                        },
+                        () => repeatCalls++);
+                    var repeatBtn = (Button)repeatWin.FindName("RepeatBtn");
+                    Assert.Equal(Visibility.Visible, repeatBtn.Visibility);
+                    repeatBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    repeatBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(1, repeatCalls);
+                    Assert.False(repeatWin.IsVisible);
+                }
+                finally
+                {
+                    if (repeatWin.IsVisible) repeatWin.Close();
+                }
+
                 // 缺少配置：只提供“打开设置”
                 int settingsCalls = 0;
                 var missing = new ResultWindow(controller);
@@ -209,6 +236,31 @@ public class ResultWindowTests
                 finally
                 {
                     if (timeout.IsVisible) timeout.Close();
+                }
+
+                // 屏幕区域失败结果同时提供重试（复用图片）与重新识别（重新截屏）两个可区分动作
+                int repeatFailCalls = 0;
+                var failRepeat = new ResultWindow(controller);
+                try
+                {
+                    failRepeat.ShowFailure("识别失败：服务暂时不可用", new OcrResult
+                    {
+                        Outcome = OcrOutcome.Error,
+                        ErrorCode = "17",
+                        ProviderDisplayName = "百度智能云 · 通用文字识别（标准版）",
+                        DurationMs = 50,
+                    }, () => { }, null, () => repeatFailCalls++);
+                    Assert.Equal(Visibility.Visible, ((Button)failRepeat.FindName("RetryBtn")).Visibility);
+                    var repeatBtn = (Button)failRepeat.FindName("RepeatBtn");
+                    Assert.Equal(Visibility.Visible, repeatBtn.Visibility);
+                    repeatBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    repeatBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(1, repeatFailCalls);
+                    Assert.False(failRepeat.IsVisible);
+                }
+                finally
+                {
+                    if (failRepeat.IsVisible) failRepeat.Close();
                 }
             }
             finally

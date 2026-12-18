@@ -375,3 +375,66 @@ dotnet test OCRPlus.sln -c Release
 1. **源码回退**：`git checkout bfb6041 -- .`（或 `git revert` 本次提交）恢复到 v1.3.1 R2；新增 v1.4.0 文件（`OcrProfileResolver.cs`、`TextProcessingService.cs`、`OcrProgressController.cs`、`OcrProgressWindow.xaml(.cs)` 及对应测试）可按需删除；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。
 2. **发布包回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v140` 可在确认后删除。
 3. **配置与密钥**：本轮未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。v1.4.0 配置仍为 `ConfigVersion=2`；回退 v1.3.1 可读取旧字段/场景备用字段（新字段忽略），界面不再展示场景/备用/进度设置；若已选 R2 非默认产品 ID 且回退到 v1.3.0 需先切回默认（同 v1.3.1 报告说明）。测试状态仅内存自然清空。
+---
+
+## 五、v1.4.1（F3 固定区域重复识别）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.4.0（用户已确认通过，提交 `0ed9b9d`）
+- 目标版本：v1.4.1，仅执行需求文档 **F3 固定区域重复识别**；未提前实现 F4/F5 等后续功能
+- 交付结论：代码、文档、自动化测试、隔离构建与 UI 冒烟已完成；未执行正式发布，`publish/` 仍为 v1.2.9 未动。
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 工作包 | F3：新增“重新识别上次区域”（默认 `Ctrl+Alt+R`，可改键/留空禁用，托盘入口始终可用）；只在当前进程内存记住最近一次有效框选区域与显示器布局/缩放信息；完成需求 F3 全部验收条目，真机多屏/真实 OCR 画面变化项列未验证 |
+| 行为 | 普通截图（F4）与截图翻译（Shift+F4）框选成功后均更新区域；取消框选/剪贴板识别不更新；重复操作始终重新抓取当前屏幕并执行普通 OCR（不复用旧图片，不继承截图翻译）；首次使用、重启后、显示器布局或缩放变化、区域越界时提示并打开遮罩要求重新框选（不静默截取其它位置）；取消重新框选不调用服务；结果窗对有效屏幕区域结果显示“重新识别”（成功与失败窗均显示，剪贴板结果不显示），与失败窗“重试”（复用内存图片）区分；截图前隐藏本程序结果/翻译/进度窗并在截图后恢复，避免浮窗遮挡被抓入 |
+| 未纳入 | F4 OCR 历史、F5a/F5b 离线 OCR 等后续版本功能 |
+
+### 2. 变更清单与行为说明
+
+新增：
+
+- `src/OCRPlus/Services/ScreenshotRegionService.cs`：`MonitorLayout`/`ScreenLayoutInfo`（EnumDisplayMonitors + GetMonitorInfo + GetDpiForMonitor 获取显示器物理边界/有效 DPI 并生成稳定签名）、`ScreenshotRegionService`（进程内保存最近有效矩形与布局；`Remember`、`PrepareRecall` 返回 Ok/None/LayoutChanged/OutOfBounds、`CapturePng` 每次实时 GDI+ 截取当前屏幕区域，支持虚拟桌面负坐标；不缓存旧图片）。
+- `tests/OCRPlus.Tests/ScreenshotRegionServiceTests.cs`：负坐标副屏区域、实时抓取 A→B、首次/无效/越界不保存、布局或缩放变化、拔出副屏 OutOfBounds、布局签名确定性、真实系统布局读取、重复动作场景/普通 OCR 策略。
+
+修改：
+
+- `src/OCRPlus/OCRPlus.csproj`：版本 `1.4.0` → `1.4.1`。
+- `src/OCRPlus/AppController.cs`：`OcrActionKind.RepeatLastRegion`（场景=截图、普通 OCR 投递/自动复制/结果窗）；`RepeatLastRegion()`（无效/首次/重启/布局变化/越界 → Toast + 打开遮罩要求重新框选；有效 → 隐藏本程序浮窗 → 实时截取当前屏幕区域 → 恢复窗口 → 普通 OCR）；`BeginScreenshot` 对普通截图/截图翻译统一在框选成功时更新最近区域，并在截图遮罩捕获前隐藏结果/翻译/进度浮窗；成功/失败结果窗传入“重新识别”回调（剪贴板来源不传）；托盘与热键绑定新增“重新识别上次区域”。
+- `src/OCRPlus/Windows/ResultWindow.xaml(.cs)`：底栏新增“重新识别”按钮（仅传入有效屏幕区域回调时显示；点击先关闭当前窗再调用重新截屏）；`ShowText`/`ShowFailure` 支持可选 repeatAction；消息模式同样支持重新识别按钮并与“重试/打开设置”共存。
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：热键区新增“重新识别上次区域”输入框（可改键/留空禁用），草稿/保存/重置/规范化同步；更新日志加入 v1.4.1。
+- `src/OCRPlus/Services/AppConfig.cs`：`HotkeySettings.RepeatLastRegion = "Ctrl+Alt+R"`，`Clone` 同步。
+- `src/OCRPlus/Services/ConfigMigration.cs`：新热键 null 防御。
+- `src/OCRPlus/Services/ConfigTransfer.cs`：热键导入导出/PrepareApply/导入摘要同步（旧配置缺字段默认 `Ctrl+Alt+R`）。
+- `src/OCRPlus/Services/TrayService.cs`：托盘菜单新增“重新识别上次区域（Ctrl+Alt+R）”。
+- `src/OCRPlus/Services/Native.cs`：新增 `FlushComposition()`（DwmFlush）用于隐藏浮窗后等待合成刷新。
+- `README.md`：F3 功能说明、默认热键 `Ctrl+Alt+R`、重复识别与重试区别、升级说明与目录结构。
+- 测试更新：V140ConfigAndPolicyTests（新热键默认/往返/摘要）、ResultWindowTests（有效区域显示重新识别、点击关闭并回调、失败窗重试+重新识别共存）、Hotkey/Config 相关现有断言保持。
+
+### 3. 验证
+
+- 环境：Windows 10.0.19045 x64；单显示器 1920×1080 @125%；.NET SDK 8.0.424；无真实 API Key，未调用真实云端。
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2、`ClipboardServiceTests.cs` xUnit1031 ×1）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 352 / 失败 0 / 跳过 0**（v1.4.0 基线 344 → 新增/扩展 8 项；全部使用模拟/临时目录/假布局与假截屏回调，无真实 Key/云端请求）。
+- 隔离发布：`D:\Mine\Code\Zcode\OCR_run_v141\OCRPlus.exe`（146,353,163 字节，SHA-256 前缀 `229157991743ea97bbf34718b98b4fdab6b1c6322e60b75cba9f9613e5cd875f`）。
+- 隔离 UI 冒烟：**36 PASS / 0 FAIL**——版本 v1.4.1、设置页默认热键 `Ctrl+Alt+R` 并持久化、首次 `Ctrl+Alt+R` 无区域时打开遮罩要求重选、取消后再次热键仍要求重选、取消不产生结果/翻译窗、Shift+F4 框选后保存区域并触发普通 OCR 失败路径（不打开翻译窗）、结果失败窗显示“重新识别”按钮、点击按钮关闭当前窗并直接重新截屏（不再打开遮罩）、`Ctrl+Alt+R` 直接重新截屏、普通 F4 框选同样更新区域并可重复识别、重启后区域不持久化并重新要求框选、无 crash.log。
+- 重启/单实例检查：**7 PASS / 0 FAIL**（已有配置重启常驻、单实例提示含 v1.4.1 并退出、首实例正常、无 crash.log）。
+- 说明：曾新增一个在 STA 测试中通过 `AppController.ClipboardOcr` 弹窗验证“剪贴板不更新区域”的用例，在完整套件偶发触发 WPF 测试宿主 `HwndSubclass` 崩溃，已移除该不稳定用例（保留独立的 `ScreenshotRegionServiceTests` 8 项）；剪贴板不更新区域由代码路径（`ClipboardOcr` 不调用 Remember）与自动化策略覆盖，未做 UI 级剪贴板更新验证。
+
+### 4. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **真实多显示器/混合缩放/副屏拔出**：本机仅单显示器 1920×1080@125%；负坐标区域、100%/150% 混合缩放、布局/DPI 变化与拔出副屏后的要求重选由 `ScreenshotRegionService` 单元测试（构造布局/假截屏）覆盖，未在真实多屏/多 DPI 硬件上实测。
+2. **同一区域 A→B 真实 OCR 结果**：单元测试用假截屏回调验证每次重新抓取并得到新内容 B；隔离 UI 冒烟因无真实 Key 只验证到“重新发起 OCR 调用/失败结果窗”，未验证真实云端识别出的新文字内容。
+3. **本程序浮窗遮挡排除的像素级验证**：实现了截图前 Hide 全部 ResultWindow/TranslateWindow/OcrProgressWindow + DWM 刷新 + 截图后无激活恢复；未做像素级对比测试证明浮窗完全不在抓取图中（单显示器 UI 冒烟未构造叠放文字场景）。
+4. **真实剪贴板图片识别不更新区域**：代码路径已保证 `ClipboardOcr` 不调用 Remember；因测试宿主 WPF 崩溃风险未保留 UI/STA 弹窗用例，未做真实剪贴板图片 UI 冒烟。
+5. **重启后 Toast 提示文字**：重启后 `Ctrl+Alt+R` 打开遮罩要求重新框选已验证；托盘气泡“尚未记录上次框选区域，请先框选”在隔离冒烟中未逐字验证。
+6. **旧功能真机 UI 回归**：F4/Ctrl+Shift+F4/Ctrl+Shift+D/托盘退出/热键冲突重启/多显示器截图遮罩等仍沿用前序报告未验证项；本轮仅回归 F3 相关与既有自动化测试。
+7. **F4/F5 等后续功能**：按范围未开发、未验证。
+
+### 5. 回退步骤
+
+1. **源码回退**：`git checkout 0ed9b9d -- .`（或 `git revert` 本次提交）恢复到 v1.4.0；可删除新增 `src/OCRPlus/Services/ScreenshotRegionService.cs` 与 `tests/OCRPlus.Tests/ScreenshotRegionServiceTests.cs`；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。
+2. **发布包回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v141` 可在确认后删除。
+3. **配置与密钥**：本轮未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion=2`，仅新增可选热键 `Hotkeys.RepeatLastRegion`（缺省 `Ctrl+Alt+R`）；回退 v1.4.0 会忽略该字段；最近框选区域仅进程内存，重启/回退自然清空，无历史文件或临时文件残留。

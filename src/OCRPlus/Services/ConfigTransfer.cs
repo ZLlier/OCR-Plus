@@ -339,6 +339,7 @@ public static class ConfigTransfer
         {
             ScreenshotOcr = imp.Hotkeys.ScreenshotOcr,
             ScreenshotTranslate = imp.Hotkeys.ScreenshotTranslate,
+            RepeatLastRegion = imp.Hotkeys.RepeatLastRegion,
             ClipboardOcr = imp.Hotkeys.ClipboardOcr,
             TranslateSelection = imp.Hotkeys.TranslateSelection,
         };
@@ -395,7 +396,7 @@ public static class ConfigTransfer
             sb.AppendLine(
                 $"备用接口提示：仅对已核实的额度/配额错误码切换，会把当前图片再次发送给「{OcrProfileCatalog.FullDisplayName(t.Ocr.FallbackProfileId)}」，可能产生额外费用；免费额度用完后也可能直接计费，不保证切换。");
         }
-        sb.AppendLine($"热键：截图={t.Hotkeys.ScreenshotOcr}，截图翻译={t.Hotkeys.ScreenshotTranslate}，剪贴板={t.Hotkeys.ClipboardOcr}，划词={t.Hotkeys.TranslateSelection}");
+        sb.AppendLine($"热键：截图={t.Hotkeys.ScreenshotOcr}，截图翻译={t.Hotkeys.ScreenshotTranslate}，重新识别上次区域={t.Hotkeys.RepeatLastRegion}，剪贴板={t.Hotkeys.ClipboardOcr}，划词={t.Hotkeys.TranslateSelection}");
         sb.AppendLine($"开机自启动：{OnOff(t.AutoStart)}");
         sb.AppendLine($"识别后自动复制：{OnOff(t.AutoCopyAfterOcr)}");
         sb.AppendLine($"显示识别进度提示：{OnOff(t.ShowProgressHint)}");
@@ -538,6 +539,7 @@ public static class ConfigTransfer
         {
             ScreenshotOcr = c.Hotkeys.ScreenshotOcr,
             ScreenshotTranslate = c.Hotkeys.ScreenshotTranslate,
+            RepeatLastRegion = c.Hotkeys.RepeatLastRegion,
             ClipboardOcr = c.Hotkeys.ClipboardOcr,
             TranslateSelection = c.Hotkeys.TranslateSelection,
         },
@@ -568,6 +570,7 @@ public static class ConfigTransfer
         {
             ScreenshotOcr = c.Hotkeys.ScreenshotOcr,
             ScreenshotTranslate = c.Hotkeys.ScreenshotTranslate,
+            RepeatLastRegion = c.Hotkeys.RepeatLastRegion,
             ClipboardOcr = c.Hotkeys.ClipboardOcr,
             TranslateSelection = c.Hotkeys.TranslateSelection,
         },

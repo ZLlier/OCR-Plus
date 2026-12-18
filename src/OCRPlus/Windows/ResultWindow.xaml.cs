@@ -110,6 +110,7 @@ public partial class ResultWindow : Window
     private bool _messageMode;
     private Action? _retryAction;
     private Action? _openSettingsAction;
+    private Action? _repeatAction;
 
     public ResultWindow(AppController controller)
     {
@@ -127,13 +128,14 @@ public partial class ResultWindow : Window
         _settingText = false;
         _retryAction = null;
         _openSettingsAction = null;
+        _repeatAction = null;
         _originalText = "";
         _draftText = "";
         _history.Clear();
     }
 
     /// <summary>anchor 为物理像素的选区矩形（虚拟桌面坐标），null 时跟随光标。</summary>
-    public void ShowText(string text, Rectangle? anchor, OcrResult? info = null)
+    public void ShowText(string text, Rectangle? anchor, OcrResult? info = null, Action? repeatAction = null)
     {
         _messageMode = false;
         _previewing = false;
@@ -144,6 +146,7 @@ public partial class ResultWindow : Window
         _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
         _retryAction = null;
         _openSettingsAction = null;
+        _repeatAction = repeatAction;
         _history.Clear();
 
         ToolbarBorder.Visibility = Visibility.Visible;
@@ -153,6 +156,7 @@ public partial class ResultWindow : Window
         RetryBtn.Visibility = Visibility.Collapsed;
         OpenSettingsBtn.Visibility = Visibility.Collapsed;
         ExtraActionsHost.Visibility = Visibility.Visible;
+        RepeatBtn.Visibility = repeatAction != null ? Visibility.Visible : Visibility.Collapsed;
         OriginalBtn.Content = "原文";
         ResultBox.AcceptsReturn = true;
         ResultBox.IsReadOnly = false;
@@ -164,13 +168,15 @@ public partial class ResultWindow : Window
     }
 
     /// <summary>消息模式（识别失败/未识别等）：只显示提示文字，隐藏常规操作按钮。</summary>
-    public void ShowMessage(string message) => ShowMessageCore(message, null, null, null);
+    public void ShowMessage(string message) => ShowMessageCore(message, null, null, null, null);
 
-    /// <summary>失败/超时/缺少配置反馈：可附带重试（复用原图片）或打开设置动作。</summary>
-    public void ShowFailure(string message, OcrResult? info, Action? retryAction, Action? openSettingsAction)
-        => ShowMessageCore(message, info, retryAction, openSettingsAction);
+    /// <summary>失败/超时/缺少配置反馈：可附带重试（复用原图片）、重新识别（重新截屏）或打开设置动作。</summary>
+    public void ShowFailure(string message, OcrResult? info, Action? retryAction, Action? openSettingsAction,
+        Action? repeatAction = null)
+        => ShowMessageCore(message, info, retryAction, openSettingsAction, repeatAction);
 
-    private void ShowMessageCore(string message, OcrResult? info, Action? retryAction, Action? openSettingsAction)
+    private void ShowMessageCore(string message, OcrResult? info, Action? retryAction, Action? openSettingsAction,
+        Action? repeatAction)
     {
         _messageMode = true;
         _previewing = false;
@@ -180,6 +186,7 @@ public partial class ResultWindow : Window
         _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
         _retryAction = retryAction;
         _openSettingsAction = openSettingsAction;
+        _repeatAction = repeatAction;
         _history.Clear();
 
         ToolbarBorder.Visibility = Visibility.Collapsed;
@@ -187,6 +194,7 @@ public partial class ResultWindow : Window
         SearchBtn.Visibility = Visibility.Collapsed;
         CopyBtn.Visibility = Visibility.Collapsed;
         ExtraActionsHost.Visibility = Visibility.Collapsed;
+        RepeatBtn.Visibility = repeatAction != null ? Visibility.Visible : Visibility.Collapsed;
         RetryBtn.Visibility = retryAction != null ? Visibility.Visible : Visibility.Collapsed;
         OpenSettingsBtn.Visibility = openSettingsAction != null ? Visibility.Visible : Visibility.Collapsed;
         ResultBox.AcceptsReturn = false;
@@ -408,6 +416,14 @@ public partial class ResultWindow : Window
         _openSettingsAction = null;
         action?.Invoke();
         Close();
+    }
+
+    private void Repeat_Click(object sender, RoutedEventArgs e)
+    {
+        var action = _repeatAction;
+        _repeatAction = null;
+        Close(); // 先关闭当前结果窗，重新识别会重新截取当前屏幕（不复用本次图片）
+        action?.Invoke();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

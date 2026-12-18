@@ -41,9 +41,18 @@ internal static class Native
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out RectNative rect);
 
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
+
     public static readonly IntPtr HwndTopmost = new(-1);
     public const uint SwpShowWindow = 0x0040;
     public const uint SwpNoActivate = 0x0010;
+
+    /// <summary>等待桌面窗口管理器完成一次合成刷新（隐藏本程序浮窗后截屏前使用）。</summary>
+    public static void FlushComposition()
+    {
+        try { DwmFlush(); } catch { /* 无 DWM 环境忽略 */ }
+    }
 
     /// <summary>整个虚拟桌面在物理像素下的边界（多显示器时为并集，可能包含负坐标）。</summary>
     public static Rectangle VirtualScreenBounds() => new(

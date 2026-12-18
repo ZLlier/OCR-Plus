@@ -10,6 +10,7 @@ public sealed class TrayService : IDisposable
     public TrayService(
         Action screenshotOcr,
         Action screenshotTranslate,
+        Action repeatLastRegion,
         Action clipboardOcr,
         Action translateSelection,
         Action openSettings,
@@ -26,6 +27,7 @@ public sealed class TrayService : IDisposable
         var menu = new ContextMenuStrip();
         menu.Items.Add("截图识别（F4）", null, (_, _) => screenshotOcr());
         menu.Items.Add("截图翻译（Shift+F4）", null, (_, _) => screenshotTranslate());
+        menu.Items.Add("重新识别上次区域（Ctrl+Alt+R）", null, (_, _) => repeatLastRegion());
         menu.Items.Add("剪贴板图片识别", null, (_, _) => clipboardOcr());
         menu.Items.Add("划词翻译", null, (_, _) => translateSelection());
         menu.Items.Add(new ToolStripSeparator());

@@ -42,6 +42,7 @@ public partial class SettingsWindow : Window
         // 关于区
         VersionText.Text = $"OCR+ v{AppInfo.Version}";
         ChangelogText.Text =
+            "v1.4.1  新增“重新识别上次区域”（默认 Ctrl+Alt+R，可改键/禁用），按内存中最近有效框选区域重新截取当前屏幕并执行普通 OCR；结果窗对有效屏幕区域结果显示“重新识别”\n" +
             "v1.4.0  分场景 OCR 接口（截图/剪贴板）与可选备用接口、智能合并换行/撤销、截图翻译、结果窗布局与快捷键、翻译窗原文预览/重试、可选的延迟识别进度提示\n" +
             "v1.3.1  内置多 OCR 产品：百度 4 个 / 腾讯云 3 个通用识别接口，可选产品、验证凭据、测试此接口（内置样图，可能计费），未测试通过不能切换默认接口\n" +
             "v1.3.0  稳定性与配置修复：单份本地配置与原子保存、JSON 配置导入导出（默认不含密钥）、旧配置迁移到接口配置模型、日志脱敏、百度鉴权复用、识别请求顺序与剪贴板保护、划词异步与热键校验\n" +
@@ -192,6 +193,7 @@ public partial class SettingsWindow : Window
 
             ScreenshotHotkeyBox.Text = cfg.Hotkeys.ScreenshotOcr;
             ScreenshotTranslateHotkeyBox.Text = cfg.Hotkeys.ScreenshotTranslate;
+            RepeatLastRegionHotkeyBox.Text = cfg.Hotkeys.RepeatLastRegion;
             ClipboardHotkeyBox.Text = cfg.Hotkeys.ClipboardOcr;
             TranslateHotkeyBox.Text = cfg.Hotkeys.TranslateSelection;
 
@@ -242,6 +244,7 @@ draft.OcrProvider = provider;
 
         draft.Hotkeys.ScreenshotOcr = ScreenshotHotkeyBox.Text.Trim();
         draft.Hotkeys.ScreenshotTranslate = ScreenshotTranslateHotkeyBox.Text.Trim();
+        draft.Hotkeys.RepeatLastRegion = RepeatLastRegionHotkeyBox.Text.Trim();
         draft.Hotkeys.ClipboardOcr = ClipboardHotkeyBox.Text.Trim();
         draft.Hotkeys.TranslateSelection = TranslateHotkeyBox.Text.Trim();
 
@@ -275,7 +278,7 @@ draft.OcrProvider = provider;
             c.Ocr.FallbackProfileId,
             c.Ocr.EnableFallback,
         },
-        Hotkeys = new { c.Hotkeys.ScreenshotOcr, c.Hotkeys.ScreenshotTranslate, c.Hotkeys.ClipboardOcr, c.Hotkeys.TranslateSelection },
+        Hotkeys = new { c.Hotkeys.ScreenshotOcr, c.Hotkeys.ScreenshotTranslate, c.Hotkeys.RepeatLastRegion, c.Hotkeys.ClipboardOcr, c.Hotkeys.TranslateSelection },
         c.AutoCopyAfterOcr,
         c.ShowProgressHint,
         c.AutoStart,

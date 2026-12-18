@@ -14,6 +14,7 @@ internal enum OcrActionKind
     ScreenshotOcr,
     ClipboardOcr,
     ScreenshotTranslate,
+    RepeatLastRegion,
 }
 
 internal sealed record OcrTaskContext(byte[] ImagePng, Rectangle? Anchor, OcrActionKind Action);
@@ -36,6 +37,7 @@ public sealed class AppController : IDisposable
     private TrayService? _tray;
     private readonly OcrService _ocrService = new();
     private readonly TranslationService _translationService = new();
+    private readonly ScreenshotRegionService _screenshotRegion;
     private SettingsWindow? _settingsWindow;
     private TranslateWindow? _translateWindow;
     private CancellationTokenSource? _selectionCts;
@@ -51,7 +53,13 @@ public sealed class AppController : IDisposable
     private ProgressSlot? _activeProgress;
 
     public AppController()
+        : this(new ScreenshotRegionService())
     {
+    }
+
+    internal AppController(ScreenshotRegionService screenshotRegion)
+    {
+        _screenshotRegion = screenshotRegion ?? throw new ArgumentNullException(nameof(screenshotRegion));
     }
 
     public void Start()
@@ -130,6 +138,7 @@ public sealed class AppController : IDisposable
         _tray = new TrayService(
             screenshotOcr: ScreenshotOcr,
             screenshotTranslate: ScreenshotTranslate,
+            repeatLastRegion: RepeatLastRegion,
             clipboardOcr: ClipboardOcr,
             translateSelection: TranslateSelection,
             openSettings: OpenSettings,
@@ -191,29 +200,131 @@ public sealed class AppController : IDisposable
     // ---------- 功能入口 ----------
 
     /// <summary>F4 截图识别：全屏遮罩框选 → OCR → 悬浮窗 / 自动复制。</summary>
-    public void ScreenshotOcr()
-    {
-        if (_overlayOpen) return;
-        var overlay = new ScreenshotOverlayWindow();
-        _overlayOpen = true;
-        overlay.Closed += (_, _) => _overlayOpen = false;
-        overlay.RegionSelected += async (_, e) =>
-            await StartOcrAsync(e.ImagePng, e.ScreenBounds, OcrActionKind.ScreenshotOcr);
-        overlay.Show();
-        overlay.Activate();
-    }
+    public void ScreenshotOcr() => BeginScreenshot(OcrActionKind.ScreenshotOcr);
 
     /// <summary>F2 截图翻译：全屏框选 → OCR（成功且非空）→ 翻译窗；不自动写剪贴板。</summary>
-    public void ScreenshotTranslate()
+    public void ScreenshotTranslate() => BeginScreenshot(OcrActionKind.ScreenshotTranslate);
+
+    private void BeginScreenshot(OcrActionKind action)
     {
         if (_overlayOpen) return;
+        // 截图前临时隐藏本程序浮窗，避免结果/翻译/进度窗遮挡选区画面；取消或关闭遮罩后恢复
+        var hidden = HideFloatingWindowsForCapture();
         var overlay = new ScreenshotOverlayWindow();
         _overlayOpen = true;
-        overlay.Closed += (_, _) => _overlayOpen = false;
+        overlay.Closed += (_, _) =>
+        {
+            _overlayOpen = false;
+            RestoreOwnWindows(hidden);
+        };
         overlay.RegionSelected += async (_, e) =>
-            await StartOcrAsync(e.ImagePng, e.ScreenBounds, OcrActionKind.ScreenshotTranslate);
-        overlay.Show();
-        overlay.Activate();
+        {
+            // 普通截图与截图翻译均可更新最近一次有效框选区域
+            _screenshotRegion.Remember(e.ScreenBounds);
+            await StartOcrAsync(e.ImagePng, e.ScreenBounds, action);
+        };
+        try
+        {
+            overlay.Show();
+            overlay.Activate();
+        }
+        catch (Exception ex)
+        {
+            _overlayOpen = false;
+            RestoreOwnWindows(hidden);
+            DiagLog.Log("screenshot_overlay", errorCode: ex.GetType().Name);
+        }
+    }
+
+    /// <summary>
+    /// F3 重新识别上次区域：按内存中最近一次有效框选重新抓取当前屏幕并执行普通 OCR。
+    /// 首次使用/重启后、显示器布局或缩放变化、区域越界时要求重新框选，禁止静默截取其他位置。
+    /// </summary>
+    public void RepeatLastRegion()
+    {
+        if (_overlayOpen) return;
+        var recall = _screenshotRegion.PrepareRecall();
+        if (recall.Status != RegionRecallStatus.Ok)
+        {
+            Toast(recall.Message);
+            BeginScreenshot(OcrActionKind.ScreenshotOcr); // 要求重新框选；成功框选后执行普通 OCR
+            return;
+        }
+
+        byte[]? png = null;
+        Exception? captureError = null;
+        var hidden = HideFloatingWindowsForCapture();
+        try
+        {
+            png = _screenshotRegion.CapturePng(recall.Region); // 每次重新抓取当前屏幕，不复用旧图片
+        }
+        catch (Exception ex)
+        {
+            captureError = ex;
+        }
+        finally
+        {
+            RestoreOwnWindows(hidden);
+        }
+
+        if (captureError != null || png == null)
+        {
+            DiagLog.Log("screenshot_repeat", errorCode: captureError?.GetType().Name ?? "empty");
+            Toast("重新截取上次区域失败，请重新框选");
+            BeginScreenshot(OcrActionKind.ScreenshotOcr);
+            return;
+        }
+        _ = StartOcrAsync(png, recall.Region, OcrActionKind.RepeatLastRegion);
+    }
+
+    private static bool IsFloatingWindow(Window window) =>
+        window is ResultWindow or TranslateWindow or OcrProgressWindow;
+
+    /// <summary>隐藏本程序浮窗并等待一次 DWM 合成刷新，返回被隐藏的窗口以便恢复。</summary>
+    private static List<Window> HideFloatingWindowsForCapture()
+    {
+        var hidden = new List<Window>();
+        var app = Application.Current;
+        if (app == null) return hidden;
+        foreach (Window window in app.Windows)
+        {
+            if (!window.IsVisible || !IsFloatingWindow(window)) continue;
+            try
+            {
+                hidden.Add(window);
+                window.Hide();
+            }
+            catch
+            {
+                hidden.Remove(window);
+            }
+        }
+        if (hidden.Count > 0)
+        {
+            Native.FlushComposition();
+            Thread.Sleep(50);
+            Native.FlushComposition();
+        }
+        return hidden;
+    }
+
+    private static void RestoreOwnWindows(List<Window> hidden)
+    {
+        foreach (var window in hidden)
+        {
+            try
+            {
+                if (window.IsVisible) continue;
+                bool oldShowActivated = window.ShowActivated;
+                window.ShowActivated = false;
+                try { window.Show(); }
+                finally { window.ShowActivated = oldShowActivated; }
+            }
+            catch
+            {
+                // 窗口可能在截图期间已被关闭/替换（如旧进度窗），忽略
+            }
+        }
     }
 
     /// <summary>剪贴板图片识别：无需重新截图（未取得有效图片时不启动新任务）。</summary>
@@ -335,7 +446,7 @@ public sealed class AppController : IDisposable
 
     internal static OcrScene SceneFor(OcrActionKind action) => action switch
     {
-        OcrActionKind.ScreenshotOcr or OcrActionKind.ScreenshotTranslate => OcrScene.Screenshot,
+        OcrActionKind.ScreenshotOcr or OcrActionKind.ScreenshotTranslate or OcrActionKind.RepeatLastRegion => OcrScene.Screenshot,
         OcrActionKind.ClipboardOcr => OcrScene.Clipboard,
         _ => OcrScene.Default,
     };
@@ -449,17 +560,20 @@ public sealed class AppController : IDisposable
         switch (result.Outcome)
         {
             case OcrOutcome.Success:
+                Action? repeatAction = context.Action != OcrActionKind.ClipboardOcr && context.Anchor is not null
+                    ? RepeatLastRegion
+                    : null;
                 if (ShouldAutoCopy(context.Action, autoCopyAfterOcr, result.Outcome))
                 {
                     var status = ClipboardService.TrySetTextIfUnchanged(result.Text, clipboardSequence);
                     if (status == ClipboardWriteStatus.Written)
                         return; // 自动复制静默完成
                     // 剪贴板已被其它操作更新或写入失败：保留当前剪贴板内容，用结果窗展示文本供手动复制
-                    new ResultWindow(this).ShowText(result.Text, context.Anchor, result);
+                    new ResultWindow(this).ShowText(result.Text, context.Anchor, result, repeatAction);
                 }
                 else
                 {
-                    new ResultWindow(this).ShowText(result.Text, context.Anchor, result);
+                    new ResultWindow(this).ShowText(result.Text, context.Anchor, result, repeatAction);
                 }
                 break;
             case OcrOutcome.Empty:
@@ -481,7 +595,10 @@ public sealed class AppController : IDisposable
     {
         Action? retry = retryable ? () => _ = RunOcrTaskAsync(context) : null;
         Action? settings = needsSettings ? OpenSettings : null;
-        new ResultWindow(this).ShowFailure(message, result, retry, settings);
+        Action? repeat = context.Action != OcrActionKind.ClipboardOcr && context.Anchor is not null
+            ? RepeatLastRegion
+            : null;
+        new ResultWindow(this).ShowFailure(message, result, retry, settings, repeat);
     }
 
     private static string DisplayNameFor(string profileId, IOcrProvider provider) =>
@@ -547,6 +664,7 @@ public sealed class AppController : IDisposable
     {
         ("截图识别", cfg.Hotkeys.ScreenshotOcr, ScreenshotOcr),
         ("截图翻译", cfg.Hotkeys.ScreenshotTranslate, ScreenshotTranslate),
+        ("重新识别上次区域", cfg.Hotkeys.RepeatLastRegion, RepeatLastRegion),
         ("剪贴板图片识别", cfg.Hotkeys.ClipboardOcr, ClipboardOcr),
         ("划词翻译", cfg.Hotkeys.TranslateSelection, TranslateSelection),
     };

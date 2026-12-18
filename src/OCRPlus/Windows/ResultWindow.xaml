@@ -69,6 +69,9 @@
                                 Click="Translate_Click"/>
                         <Button Style="{StaticResource FlatButton}" x:Name="SearchBtn" Content="搜索"
                                 Margin="8,0,0,0" Click="Search_Click"/>
+                        <Button Style="{StaticResource FlatButton}" x:Name="RepeatBtn" Content="重新识别"
+                                Margin="8,0,0,0" Visibility="Collapsed" Click="Repeat_Click"
+                                ToolTip="按上次框选区域重新截取当前屏幕并识别（不是复用本次图片；会再次调用服务，可能计费）"/>
                         <Button Style="{StaticResource PrimaryButton}" x:Name="CopyBtn" Content="复制"
                                 Margin="8,0,0,0" Click="Copy_Click"/>
                         <Button Style="{StaticResource FlatButton}" x:Name="RetryBtn" Content="重试"

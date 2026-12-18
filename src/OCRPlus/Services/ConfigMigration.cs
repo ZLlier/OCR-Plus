@@ -35,6 +35,7 @@ public static class ConfigMigration
         cfg.Ocr.ClipboardProfileId ??= "";
         cfg.Ocr.FallbackProfileId ??= "";
         cfg.Hotkeys.ScreenshotTranslate ??= "";
+        cfg.Hotkeys.RepeatLastRegion ??= "";
 
         if (cfg.ConfigVersion < 0)
             return Fail($"不支持的配置版本：{cfg.ConfigVersion}");
