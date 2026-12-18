@@ -350,9 +350,9 @@ dotnet test OCRPlus.sln -c Release
 
 - 环境：Windows 10.0.19045 x64；单显示器 1920×1080 @125%；.NET SDK 8.0.424（用户目录）；无真实 API Key，未调用真实云端。
 - 构建命令：`dotnet build OCRPlus.sln -c Release` → **成功，0 错误，3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2、`ClipboardServiceTests.cs` xUnit1031 ×1）。
-- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 343 / 失败 0 / 跳过 0**（v1.3.1 基线 256 → 新增/扩展 87 项；全部使用模拟 HTTP/Provider/临时目录/测试剪贴板后端，无真实 Key/云端请求）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 344 / 失败 0 / 跳过 0**（v1.3.1 基线 256 → 新增/扩展 88 项；全部使用模拟 HTTP/Provider/临时目录/测试剪贴板后端，无真实 Key/云端请求；新增翻译窗异步结果高度回归测试）。
   - 新增覆盖摘要：TextProcessing 表格/CRLF/重复/边界；OcrFallback 场景继承、跨服务商判断、允许清单、单次切换、备用失败结束、非允许错误不切换、主备相同跳过、取消/替代不切换、日志接口 ID；OcrProgress 阶段阈值 100ms/500ms/3s/9s、延迟/阶段/更新产品/取消/旧会话隔离、进度窗交互与不抢焦点属性；ResultWindow 合并/撤销顺序/重做/预览/可见文本复制/快捷键解析/元数据/失败重试与打开设置；TranslateWindow >100 字计数/展开/全文复制/失败保留/重试只翻译；Config/Policy 新字段迁移与导入导出/备用摘要/门禁/缺失凭据/F2 策略；DiagStats 百度/腾讯 `ocr_auth`/`ocr_test`/`ocr` 分类与接口 ID、无文本密钥；Hotkey 新动作冲突仅禁用该项。
-- 隔离发布：`OCR_run_v140\OCRPlus.exe`（旧目录因用户正在运行测试无法覆盖）；按用户后续小修改（结果窗底部隐藏服务商/产品名称，仅保留耗时与字数，消息模式隐藏元数据）更新构建于 `D:\Mine\Code\Zcode\OCR_run_v140_fix\OCRPlus.exe`（146,340,875 字节，SHA-256 前缀 `6892aeabf2e7a13ba77ef888d540c81898823d35214b70da10b3c2ca352dc5e9`）；修改后 `dotnet test` 343 通过，未在更新构建上重跑 50 项 UI 冒烟（单实例互斥被运行中的旧实例占用）。
+- 隔离发布：`OCR_run_v140\OCRPlus.exe`（旧目录因用户正在运行测试无法覆盖）；按用户后续修复（结果窗底部隐藏服务商/产品名称；修复翻译窗异步结果后高度测量偏小导致底部按钮裁切的历史问题，同步加固结果窗/进度窗高度测量）更新构建于 `D:\Mine\Code\Zcode\OCR_run_v140_fix\OCRPlus.exe`（146,340,875 字节，SHA-256 前缀 `3da7f2f33bf686786a82d84f26c4bf6fb92e9166c4bccc3fca8cfc86bf1c70fd`）；修改后 `dotnet test` 344 通过，未在更新构建上重跑 50 项 UI 冒烟（当前无运行实例时可复测）。
 - 隔离 UI 冒烟：**50 PASS / 0 FAIL**——版本 v1.4.0、截图翻译默认热键 `Shift+F4`、进度提示默认关闭、场景/备用控件与 8 项产品列表、场景未测试门禁、备用启用自动选默认产品/费用提示/未测试门禁/取消后禁用、保存进度设置并解密校验配置持久化、Shift+F4 打开遮罩、Esc 取消不调用服务/不弹窗、Shift+F4 框选无密钥 OCR 失败只出现结果失败窗（不打开翻译窗）且展示缺少配置原因、点击打开设置成功并读取进度开启状态；无 crash.log。
 - 重启/单实例检查：**7 PASS / 0 FAIL**（已有配置重启不弹首导、单实例提示含 v1.4.0 并退出、首实例正常、无 crash.log）。
 - 视觉布局快照（临时渲染未入仓库）：结果窗长文本/备用说明/按钮布局、翻译窗 210 字折叠预览+来源/备用说明+失败重试/复制原文/复制译文按钮布局均可见无裁切。

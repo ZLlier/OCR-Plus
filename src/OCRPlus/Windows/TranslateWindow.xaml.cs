@@ -83,14 +83,24 @@ public partial class TranslateWindow : Window
         await StartTranslationAsync(_srcLang ?? LanguageHelper.Auto, _target);
     }
 
-    /// <summary>按根内容在固定宽度下测量窗口高度，减少 XAML 与代码重复维护的固定尺寸。</summary>
+    /// <summary>
+    /// 按根内容在固定宽度下测量窗口高度，减少 XAML 与代码重复维护的固定尺寸。
+    /// 必须先 InvalidateMeasure：文本/内容异步更新后直接 Measure 可能复用旧的 DesiredSize，
+    /// 导致窗口高度偏小而裁掉底部按钮（旧版历史问题）。
+    /// </summary>
     private void FitHeight()
     {
+        // 已显示时先让 WPF 处理文本变更产生的测量失效，再以无限高重新测量根内容；
+        // 仅在 InvalidateMeasure 后直接 Measure 可能仍读到文本更新前的旧 DesiredSize，
+        // 导致窗口高度偏小、底部按钮被裁切（历史问题）。
+        if (IsVisible) UpdateLayout();
+        RootBorder.InvalidateMeasure();
         RootBorder.Measure(new Size(Width, double.PositiveInfinity));
         double desired = RootBorder.DesiredSize.Height;
         if (double.IsNaN(desired) || double.IsInfinity(desired) || desired < 100)
             desired = 180;
         Height = Math.Clamp(Math.Ceiling(desired) + 2, 160, 600);
+        if (IsVisible) UpdateLayout(); // 让 ActualHeight 立即更新，后续 ClampToScreen 才能按新高度定位
     }
 
     private void UpdateSourceView()

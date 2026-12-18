@@ -58,12 +58,14 @@ public partial class OcrProgressWindow : Window, IOcrProgressView
             RetryBtn.IsEnabled = false;
         }
 
-        // 分层小窗使用显式高度，避免 SizeToContent 在透明窗口下的测量异常
+        // 分层小窗使用显式高度，避免 SizeToContent 在透明窗口下的测量异常；先失效测量防止复用旧 DesiredSize
+        ContentPanel.InvalidateMeasure();
         ContentPanel.Measure(new Size(314, double.PositiveInfinity));
         Height = Math.Clamp(Math.Ceiling(ContentPanel.DesiredSize.Height + 22), 40, 180);
 
         Native.PlaceNear(this, _anchor);
         if (!IsVisible) Show(); // XAML ShowActivated=False，不抢活动窗口焦点
+        else UpdateLayout();
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (!_closed && IsVisible) Native.ClampToScreen(this);

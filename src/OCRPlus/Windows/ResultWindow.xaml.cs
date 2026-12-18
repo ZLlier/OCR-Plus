@@ -241,14 +241,20 @@ public partial class ResultWindow : Window
     /// <summary>
     /// 显式计算窗口高度：分层窗口（AllowsTransparency）下 SizeToContent+MaxHeight
     /// 的测量用无限高度，会把底部按钮排到可视区外，故按根内容在固定宽度下测量。
+    /// 先 InvalidateMeasure 防止内容变化后复用过期的 DesiredSize 裁掉底部按钮。
     /// </summary>
     private void FitHeight()
     {
+        // 已显示时先让 WPF 处理文本/可见性变更产生的测量失效，再以无限高重新测量根内容；
+        // 避免复用过期的 DesiredSize 导致底部按钮被裁切。
+        if (IsVisible) UpdateLayout();
+        RootBorder.InvalidateMeasure();
         RootBorder.Measure(new Size(Width, double.PositiveInfinity));
         double desired = RootBorder.DesiredSize.Height;
         if (double.IsNaN(desired) || double.IsInfinity(desired) || desired < 80)
             desired = 180;
         Height = Math.Clamp(Math.Ceiling(desired) + 2, 120, 620);
+        if (IsVisible) UpdateLayout(); // 立即更新 ActualHeight，后续 ClampToScreen 使用新高度
     }
 
     private void UpdateMeta()

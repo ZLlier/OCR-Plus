@@ -137,5 +137,86 @@ public class TranslateWindowTests
             }
         });
     }
+
+    [Fact]
+    public void AsyncResult_WindowHeightCoversFooterButtons_NoClipping()
+    {
+        TestUtil.RunSta(() =>
+        {
+            TestUtil.EnsureApp();
+            SynchronizationContext.SetSynchronizationContext(
+                new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+            try
+            {
+                var controller = new AppController();
+                string source = @"D:\Mine\Code\Zcode\OCR_run_v140_fix\OCRPlus.exe";
+                string translated = "D: \\深山\\代码\\Zcode\\OCR_run_v140_fix\\OCRPlus.exe";
+                var provider = new FakeTranslateProvider
+                {
+                    Handler = async (_, _, _, _) => { await Task.Delay(60); return translated; },
+                };
+                var w = new TranslateWindow(controller, _ => provider);
+                try
+                {
+                    var task = w.ShowWithAsync(source, null);
+                    PumpUntil(() => task.IsCompleted);
+                    task.GetAwaiter().GetResult();
+                    var dst = (TextBlock)w.FindName("DstText");
+                    PumpUntil(() => dst.Text == translated);
+                    PumpUntil(() => dst.ActualHeight > 0);
+                    var root = (FrameworkElement)w.Content;
+                    w.UpdateLayout();
+                    var copyBtn = (Button)w.FindName("CopyBtn");
+                    var bottom = copyBtn.TransformToAncestor(root)
+                        .Transform(new Point(0, copyBtn.ActualHeight)).Y;
+                    var msg = $"WinH={w.Height} ActH={w.ActualHeight} RootH={root.ActualHeight} BtnBottom={bottom}";
+                    Assert.True(bottom <= root.ActualHeight + 0.5, "翻译结果更新后底部按钮被裁切: " + msg);
+                    Assert.True(w.ActualHeight >= root.DesiredSize.Height - 0.5, "窗口高度小于内容所需: " + msg);
+                }
+                finally
+                {
+                    if (w.IsVisible) w.Close();
+                }
+
+                // 失败态显示 4 个按钮（复制原文/重试翻译/换向/复制译文）同样不能越出窗口
+                var failProvider = new FakeTranslateProvider
+                {
+                    Handler = async (_, _, _, _) =>
+                    {
+                        await Task.Delay(40);
+                        throw new ProviderException("500", "模拟翻译失败");
+                    },
+                };
+                var w2 = new TranslateWindow(controller, _ => failProvider);
+                try
+                {
+                    var task2 = w2.ShowWithAsync(source, null);
+                    PumpUntil(() => task2.IsCompleted);
+                    task2.GetAwaiter().GetResult();
+                    var dst2 = (TextBlock)w2.FindName("DstText");
+                    PumpUntil(() => dst2.Text == "模拟翻译失败");
+                    PumpUntil(() => dst2.ActualHeight > 0);
+                    var root2 = (FrameworkElement)w2.Content;
+                    w2.UpdateLayout();
+                    foreach (string name in new[] { "CopySrcBtn", "RetryBtn", "SwapBtn", "CopyBtn" })
+                    {
+                        var b = (Button)w2.FindName(name);
+                        var pos = b.TransformToAncestor(root2)
+                            .Transform(new Point(b.ActualWidth, b.ActualHeight));
+                        Assert.True(pos.Y <= root2.ActualHeight + 0.5, $"{name} 底部被裁切");
+                        Assert.True(pos.X <= root2.ActualWidth + 0.5, $"{name} 右侧被裁切");
+                    }
+                }
+                finally
+                {
+                    if (w2.IsVisible) w2.Close();
+                }
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(null);
+            }
+        });
+    }
 }
 #pragma warning restore xUnit1031
