@@ -1,0 +1,19 @@
+# Build outputs
+bin/
+obj/
+publish/
+TestResults/
+.vs/
+
+# User config / secrets / logs (never commit)
+config.json
+config.json.bak
+config.json.tmp
+config.json.bak.tmp
+*.ocrp
+crash.log
+
+# Local editor / tooling files
+*.user
+*.suo
+*.swp

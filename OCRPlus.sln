@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{E4CA05A6-E446-4646-8571-271BA8CA0EA5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OCRPlus", "src\OCRPlus\OCRPlus.csproj", "{AF52596A-D0C8-4A5C-8EB7-AC193B0A9EF2}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{570B9F4F-38AD-4AB4-821D-9AFA3D17AA92}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OCRPlus.Tests", "tests\OCRPlus.Tests\OCRPlus.Tests.csproj", "{6BD39900-20C1-452E-97D6-1B1A63C3B3E9}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AF52596A-D0C8-4A5C-8EB7-AC193B0A9EF2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AF52596A-D0C8-4A5C-8EB7-AC193B0A9EF2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AF52596A-D0C8-4A5C-8EB7-AC193B0A9EF2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AF52596A-D0C8-4A5C-8EB7-AC193B0A9EF2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6BD39900-20C1-452E-97D6-1B1A63C3B3E9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6BD39900-20C1-452E-97D6-1B1A63C3B3E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6BD39900-20C1-452E-97D6-1B1A63C3B3E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6BD39900-20C1-452E-97D6-1B1A63C3B3E9}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{AF52596A-D0C8-4A5C-8EB7-AC193B0A9EF2} = {E4CA05A6-E446-4646-8571-271BA8CA0EA5}
+		{6BD39900-20C1-452E-97D6-1B1A63C3B3E9} = {570B9F4F-38AD-4AB4-821D-9AFA3D17AA92}
+	EndGlobalSection
+EndGlobal
