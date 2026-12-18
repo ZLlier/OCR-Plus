@@ -1,0 +1,278 @@
+# OCR+ 执行报告
+
+> 本文件统一维护 OCR+ 各版本执行报告，按工作包分章节记录；后续迭代在末尾续写。
+
+
+---
+
+## 一、v1.3.0（S1～S4，基线 v1.2.9）
+
+> **注：后续 C1（单份配置与 JSON 导入导出）与 R1（接口配置模型）补修已由 本文件第二章（v1.3.0 补修 C1 + R1） 记录；本报告中关于自动备份轮换、旧 .ocrp 导出及旧配置行为的部分已被 C1 取代。**
+
+> 基线版本：v1.2.9 ｜ 本轮范围：仅 v1.3.0 的 S1～S4 ｜ 执行日期：2026-12-18
+> 执行环境：Windows 10.0.19045 x64、单显示器 1920×1080（系统缩放 125%）、.NET SDK 8.0.424（用户目录安装）、无真实 API Key
+
+---
+
+### 1. 工作包
+
+| 交付项 | 填写内容 |
+| --- | --- |
+| 工作包 | **S1 日志与配置恢复**：完成。日志脱敏/默认关闭、旧日志升级说明、配置临时文件校验+原子替换、仅有效主配置轮换备份、首次保存/备份恢复分别处理、旧配置缺字段兼容，均已实现并验证。<br>**S2 百度鉴权复用**：完成。按凭据复用鉴权状态（跨实例共享）、凭据更换/导入配置失效、并发首次刷新单飞、合并重复请求/解析逻辑、令牌失效最多刷新并重试一次、其它错误直返、模拟 HTTP 计数验证（10 次识别 1 次鉴权、并发冷启动 1 次鉴权、过期/换密钥/刷新失败/连续失效）。<br>**S3 OCR 请求顺序与剪贴板**：完成。新增 `OcrService`（请求序号/取消/超时/耗时/结果分类）、截图与剪贴板识别共用调度、仅最新有效任务应用结果/报错/自动复制、服务商忽略取消时拦截迟到结果、请求开始记录剪贴板序号、自动复制前序号变化或写入失败时保留新内容并在结果窗展示文本供手动复制；模拟 Provider 与剪贴板占用验证通过。<br>**S4 划词、翻译和热键**：完成。划词改为可取消异步等待（剪贴板委托保持在调用方 STA/UI 上下文）、超时/空文本/取消不发送翻译、每次翻译开始清空旧译文与换向缓存并在等待时禁用复制与换向、错误提示不可复制、两家语言代码映射（百度 jp/kor/auto 仅来源；腾讯 ja/ko/auto 仅来源）、来源无法确认时禁用换向并说明原因、移除"译文与原文相同就猜来源重试"、保存热键前校验内部重复与系统冲突且失败恢复旧注册与旧配置、留空禁用保持。<br>**未完成/未纳入本轮**：F1～F5b 与 v1.4.0 的可见进度提示、结果窗布局与快捷键（按"不提前开发后续版本功能"未实施；S3 仅提供状态与取消接口）。S1～S4 的验收勾选项全部完成（真机 UI 人工项见"遗留"）。 |
+| 变更 | **新增文件**：`src/OCRPlus/Services/OcrService.cs`（请求序号/取消/超时/耗时/结果分类与脱敏日志）、`src/OCRPlus/Services/TranslationService.cs`（翻译请求取消/代际校验/耗时统计 + 可取消异步划词捕获）、`src/OCRPlus/Providers/ProviderException.cs`（携带服务商错误码）；`tests/OCRPlus.Tests/`（xUnit 测试工程，已加入 `OCRPlus.sln`）；`OCRPlus-执行报告.md`（本文件）。<br>**修改文件**：`AppController.cs`（接入 OcrService/TranslationService/HotkeySet；异步划词；自动复制序号保护；设置/导入统一应用与失败回滚；Toast/日志改为元数据）、`OCRPlus.csproj`（版本 1.3.0 + InternalsVisibleTo）、`Services/DiagLog.cs`（默认关闭；仅 op/durationMs/length/provider/errorCode；新文件 `%TEMP%\ocrplus_diag.log`）、`Services/ConfigService.cs`（同目录临时文件+回读校验+原子替换；仅有效主配置轮换备份；恢复失败保护备份；支持目录参数便于测试）、`Services/ClipboardService.cs`（序号读取、`TrySetText` 返回成功、`TrySetTextIfUnchanged` 返回 Written/Changed/Failed、内部后端抽象便于模拟占用）、`Services/HotkeyManager.cs`（`Validate` + `HotkeySet` 原子替换/回滚/宽松初始化）、`Services/AppConfig.cs`（`Clone()`）、`Providers/BaiduOcrProvider.cs`（凭据键控鉴权缓存+单飞刷新+最多一次失效重试+合并请求解析+可注入 HttpClient + 错误码异常）、`Providers/ProviderFactory.cs`（按服务商+凭据复用实例、`ResetCache`；LanguageHelper 增加 `DetectSource`、`DetectTarget` 改用来源判定）、`Providers/BaiduTranslateProvider.cs` / `Providers/TencentTranslateProvider.cs`（源/目标分别映射语言代码；移除 no-op 猜测重试）、`Providers/TencentCloudClient.cs`（错误改抛 `ProviderException`）、`Windows/TranslateWindow.xaml(.cs)`（使用 TranslationService、清空旧译文/换向缓存、等待时禁用复制/换向、错误不可复制、来源未知禁用换向并说明、状态文案）、`Windows/ResultWindow.xaml.cs`（复制失败提示）、`Windows/SettingsWindow.xaml.cs`（草稿式保存 + TryApplySettings 失败提示 + 导入失败提示 + 恢复默认不改运行配置 + 关于页更新日志）、`README.md`（v1.3.0 交互/热键说明修正、升级说明与旧日志清理、测试命令、目录结构）。<br>**行为变化**：诊断日志默认关闭且脱敏；配置写入具备原子性与备份保护；OCR/翻译请求可取消、旧结果不覆盖新结果；自动复制不再覆盖用户期间复制的新剪贴板内容，写入失败时把文本展示在结果窗；划词不再阻塞 UI 线程，等待期间禁用复制/换向，错误不可复制；热键保存失败自动恢复旧配置与旧注册；腾讯日/韩代码修正为 ja/ko；移除同文重试的猜测逻辑。<br>**配置兼容性**：`AppConfig` 字段集与默认值未变，配置路径与 DPAPI 机制未变；旧版配置缺少字段可正常加载（测试覆盖）；配置导出/导入格式未变；凭据变更/导入配置会使旧服务商实例与百度鉴权缓存失效。 |
+| 验证 | **命令与结果**：<br>· `dotnet --list-sdks`（系统 PATH 的 dotnet）：无 SDK 输出（既有环境限制）。<br>· `C:\Users\Administrator\AppData\Local\Microsoft\dotnet\dotnet.exe --list-sdks`：`8.0.424 [C:\Users\Administrator\AppData\Local\Microsoft\dotnet\sdk]`。<br>· `dotnet build OCRPlus.sln -c Release`：**0 错误，4 个警告**（与基线相同：`ConfigTransfer.cs` AesGcm 构造过时 ×2、`ScreenshotOverlayWindow.xaml.cs` 可空解引用 ×2，均为既有警告）。<br>· `dotnet test OCRPlus.sln -c Release`：**通过 90 / 失败 0 / 跳过 0 / 总计 90**（约 3 秒，xUnit；禁用并行保证剪贴板/热键/静态状态测试稳定）。<br>**测试分布**：S1 配置 9 + 日志 4；S2 百度 9；S3 OCR 服务 10 + 剪贴板 7；S4 翻译/划词 11 + 语言与映射 31 + 热键 9。测试全部使用模拟 HTTP Handler / 模拟 Provider / 临时目录 / 测试剪贴板后端，不读取真实 Key、不覆盖用户配置、不访问云端。<br>**隔离目录可执行回归**（`D:\Mine\Code\Zcode\OCR_run_v130\OCRPlus.exe`，独立发布，未触碰 `publish\`）：<br>· 首次启动：显示"欢迎使用 OCR+"引导窗，生成 694 字节 `config.json`（DPAPI 可解，`FirstRunDone=True`），进程存活，无 `crash.log`。<br>· 二次启动：仅托盘存活、无可见窗口，无 `crash.log`。<br>· F4 → 1536×864 遮罩窗口出现；Esc → 遮罩关闭；进程存活。<br>· 剪贴板放图后触发 `Ctrl+Shift+F4`（无 Key）：结果窗 460×174 正常出现（识别失败信息走结果窗消息模式），进程存活、无 `crash.log`。<br>· 无选区触发 `Ctrl+Shift+D`：不打开翻译窗，进程存活。<br>· 单实例：第二个进程显示"OCR+ 已在运行"对话框（454×194），首实例不受影响。<br>· UI Automation：Notepad 选中英文触发划词 → 翻译窗 400×190 出现，错误信息显示在译文区，`CopyBtn` 与 `SwapBtn` 均 `IsEnabled=False`，进程存活、无 `crash.log`。<br>**语言代码依据（S4）**：百度翻译开放平台通用文本翻译文档（fanyi-api.baidu.com/doc/21）：zh/en/**jp**/**kor**，`auto` 仅用于来源；腾讯云机器翻译 TextTranslate 文档与语言列表（cloud.tencent.com/document/product/551/15619、15620）：zh/en/**ja**/**ko**，`auto` 仅用于来源。代码中源/目标分别映射，并已用测试固定。<br>**真机环境**：Windows 10.0.19045 x64、单显示器 1920×1080 @125%、无真实 API Key（云端成功路径未用真实密钥验证）。 |
+| 遗留 | **未验证项（明确标记，未虚报通过）**：<br>1. 真实百度/腾讯 Key 的云端 OCR 成功路径、自动复制成功静默路径、真实翻译成功路径（结果窗与翻译窗成功态按钮启用、换向前后语义）——因按约定不读取真实 Key 且测试环境无 Key，仅通过模拟 HTTP/Provider 验证逻辑与失败路径；需用户用真实 Key 真机复测。<br>2. "切换语言后立即换向"、"连续划词只展示最后一条"的 UI 级验证，以及纯数字/日文/韩文在真实翻译窗中的端到端表现（语言识别与映射已有单元测试；UI 交互需真机复测）。<br>3. 热键系统冲突后重启的完整 UI 路径：`HotkeySet` 回滚与 `ApplyInitial` 跳过冲突已自动化测试；设置页弹窗提示与重启恢复持久化配置需人工确认。<br>4. 多显示器/混合缩放（100%/150%/负坐标）下的选区与悬浮窗定位（S1～S4 未改动遮罩几何逻辑；本机单显示器）。<br>5. 设置页保存/取消/恢复默认与配置导入导出的手工 UI 流程（配置服务、导入导出逻辑沿用原有实现，其原子写入与恢复由单元测试覆盖）。<br>**阻塞原因**：无真实 API Key（不得读取真实密钥）；单显示器环境；本轮不启动真实 WPF 窗体的自动化边界（S3/S4 核心逻辑已用模拟 Provider 覆盖）。<br>**对下一包影响**：S2/S3/S4 接口已就绪——`IOcrProvider/ITranslateProvider` 未改签名；`OcrService.Start/IsCurrent/CancelCurrent`（结果区分 Success/Empty/Cancelled/Timeout/Error，含 ProviderName/DurationMs/ErrorCode）可供 F2/F3/F4 复用；`TranslationService.Start/CaptureSelectionAsync` 可供 F2 截图翻译复用；`ProviderException.ErrorCode` 可供错误日志；`DiagLog` 结构化元数据接口可供后续模块沿用。`ClipboardService` 内部后端可测试抽象已就位。未创建 F1/F3/F4/F5 模块。 |
+| 回退 | **源码恢复**：开工前已将 v1.2.9 基线源码、脚本、解决方案与文档备份到 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`（不含 `publish` 密钥配置）。回退时将 `OCR_baseline_v1.2.9\src`、`scripts`、`OCRPlus.sln`、`README.md` 覆盖回 `D:\Mine\Code\Zcode\OCR\`，并删除 `tests\`、`src\OCRPlus\Services\OcrService.cs`、`Services\TranslationService.cs`、`Providers\ProviderException.cs` 及本报告（或直接整目录替换）。<br>**发布包回退**：本轮**未修改 `publish\`**（其中 `OCRPlus.exe` 仍为 v1.2.9，`config.json`/`config.json.bak` 原样保留）。若后续发布 v1.3.0 后需回退：保留升级前的 `publish\OCRPlus.exe` 与 `publish\config.json` 副本，回退时覆盖还原即可；旧版配置为同格式 DPAPI 文件，可由 v1.2.9 直接读取。<br>**旧配置副本**：升级前配置即当前 `publish\config.json`（806 字节，未改动）；正式发布新版本前建议再复制一份备份。<br>**测试产物清理**：可删除隔离回归目录 `D:\Mine\Code\Zcode\OCR_run_v130`（测试用发布 exe 与无 Key 默认配置）。`publish\crash.log` 在 2026-12-18 13:12 追加的一条为正在运行的旧 v1.2.9 退出时既有的 C++/CLI 静态析构噪声，不是本轮代码产生。 |
+
+---
+
+### 2. 模块职责迁移（对应需求第 6 节）
+
+| 工作包 | 已迁移职责 | 保留在 `AppController` 的逻辑 |
+| --- | --- | --- |
+| S2 | `ProviderFactory` 按服务商+凭据复用服务商实例并在凭据变化/导入后清空缓存；`BaiduOcrProvider` 负责凭据键控的鉴权缓存、单飞刷新、令牌失效重试（一次）与统一请求解析 | 仅选择服务商与在配置应用后触发缓存失效 |
+| S3 | `OcrService` 管理请求序号、取消、超时、耗时与结果分类；`ClipboardService` 负责剪贴板序号、写入重试与失败/变更反馈 | 触发动作（截图/剪贴板/重复识别预留）、窗口定位信息、结果展示与自动复制前的请求有效性/剪贴板校验 |
+| S4 | `TranslationService` 统一翻译请求取消、代际校验、耗时/错误分类与划词异步捕获；各翻译 Provider 负责服务商语言代码映射；`HotkeyManager/HotkeySet` 负责热键校验与原子替换/回滚 | 热键绑定动作与设置/导入提交编排、窗口显示与按钮状态 |
+| F1/F2/F3/F4/F5 | 未开工（本轮不提前开发） | — |
+
+---
+
+### 3. 验证命令记录
+
+```text
+# 环境（项目根目录）
+dotnet --list-sdks                      # 系统 PATH 的 dotnet 无 SDK 输出（既有环境限制）
+C:\Users\Administrator\AppData\Local\Microsoft\dotnet\dotnet.exe --list-sdks
+# => 8.0.424 [C:\Users\Administrator\AppData\Local\Microsoft\dotnet\sdk]
+
+# 构建
+dotnet build OCRPlus.sln -c Release
+# => 4 个警告（与基线相同，均为既有），0 个错误
+
+# 自动化测试
+dotnet test OCRPlus.sln -c Release
+# => 已通过! - 失败: 0，通过: 90，已跳过: 0，总计: 90
+```
+
+隔离回归所用发布包：`D:\Mine\Code\Zcode\OCR_run_v130\OCRPlus.exe`（FileVersion 1.3.0.0，与 `publish\` 独立；`publish\` 保持 v1.2.9 未动）。
+
+
+---
+
+## 二、v1.3.0 补修（C1 + R1）
+
+> 基线：v1.3.0（commit `d84d59c`，S1～S4 已实现）｜本轮范围：S1～S4 回归、**C1**、**R1**
+> 执行日期：2026-12-18 ｜ 环境：Windows 10.0.19045 x64、单显示器 1920×1080 @125%、.NET SDK 8.0.424（用户目录）、无真实 API Key
+> 关联文档：`README.md`、`OCRPlus-迭代需求.md`、本文件第一章（v1.3.0 S1～S4）（其中配置备份/导出相关行为已被本报告 C1 取代）
+
+---
+
+### 1. C1 复现记录（先复现，后修复）
+
+#### 1.1 复现步骤（使用测试配置 A / B）
+
+| 步骤 | 核对项 | 修复前实际结果 |
+| --- | --- | --- |
+| 1. 配置 A（百度 OCR + 腾讯翻译 + 模拟密钥 + 自定义热键 + 自适应开关），在设置页点击「保存并应用」 | 文件生成、磁盘持久化 | 通过（`config.json` 正常保存） |
+| 2. 点击「导出配置…」→ 选择路径 → 在密码框输入密码并点击「确定」 | 文件生成、密码框 | **第一种差异：点击确定后没有生成任何导出文件**（对话框按取消处理） |
+| 3. 通过代码直接调用旧 `ConfigTransfer.Export` 生成加密 `.ocrp` 文件，再在设置页点击「导入配置…」选择该文件 → 密码框输入正确密码 → 确定 | 密码框、解密、设置页 | **同一原因：密码框确定后直接返回，未执行解密与导入** |
+| 4. 未加密（DPAPI 本机包）`.ocrp` 导入 | 导入、应用、重启持久化 | 该路径无密码框，可继续执行；但由于步骤 2 无法从界面导出，完整流程无法走通 |
+
+#### 1.2 根因与证据
+
+- 根因：`Windows/PasswordDialog.xaml.cs` 的 `Ok_Click` 只调用了 `Close()`，**没有设置 `DialogResult = true`**；WPF 的 `ShowDialog()` 在未设置 `DialogResult` 关闭时返回 `false`。
+- 设置页 `ExportConfig_Click` / `ImportConfig_Click` 均使用 `if (pwd.ShowDialog() != true) return;`，因此点击「确定」一律被当作取消：导出永远不生成文件；加密 `.ocrp` 导入永远不执行解密与导入。
+- 复现证据（修复前自动化 STA 复现测试）：模拟点击 `PasswordDialog` 的「确定」按钮后打印 `ShowDialog result=False`；该复现测试已在修复后转为回归测试 `PasswordDialogTests`（断言确定返回 `true`、取消返回 `false`、空密码/两次不一致被拒绝）。
+- 同时确认旧 `ConfigTransfer` 还存在按提示文字 `err.Contains("需要密码")` 判断是否弹密码框的脆弱做法，已在 C1 重构为结构化状态 `ConfigTransferStatus`。
+- 未发现其他未定位的导入导出差异。
+
+#### 1.3 修复
+
+- `PasswordDialog`：`Ok_Click` 设置 `DialogResult = true`，`Cancel_Click` 设置 `DialogResult = false`；增加「确认密码」输入行（导出包含密钥时必填并校验非空、两次一致），错误信息内联显示。
+- `ConfigTransfer` 改为全新 C1 流程（见第 3 节）。
+
+---
+
+### 2. 工作包
+
+| 交付项 | 填写内容 |
+| --- | --- |
+| 工作包 | **S1～S4 回归**：通过（S1 按 C1 调整：取消日常备份轮换，改为单份有效主配置；备份相关旧测试已按 C1 更新）。<br>**C1 简化配置保存与导入导出**：完成。C1.1 单份主配置/原子写入/停止备份轮换/显式恢复流程（恢复窗口显示来源并需确认；无副本时可导入/重置；确认重置前不写入默认值）；C1.2 导出单一选项（默认不含密钥 JSON；勾选「包含 API 密钥（需要密码）」需输入并确认非空密码，密文 Base64 放入同一种 JSON；普通 JSON 白名单字段；导出路径保护与先校验后替换）；C1.3 导入自动识别（默认筛选 JSON、保留 `.ocrp`、按内容校验格式、误选内部 `config.json` 明确提示、仅加密文件请求密码、结构化状态、普通 JSON 混入凭据拒绝、解密/迁移/校验后摘要确认一次、复用设置应用入口并失败回滚、跨服务商备用策略默认关闭）；C1.4 验收项对应自动化测试见第 4 节。<br>**R1 接口配置模型**：完成。`ConfigVersion=2`（缺失/0/1 视为旧版自动迁移）；百度 `baidu.general-basic`、腾讯 `tencent.general-basic` 映射；`Ocr` 对象新增 `DefaultProfileId`、`ScreenshotProfileId`、`ClipboardProfileId`、`FallbackProfileId`、`EnableFallback`；凭据仍存原 `Baidu`/`Tencent` 块；`Clone/保存/加载/导入/导出` 同步；未知版本或接口 ID 给出明确错误且不静默改投；迁移在内存完成、校验后按 C1 原子保存且不生成常驻迁移副本；迁移前后模拟请求路径/Action/参数比对通过。<br>**未纳入本轮**：R2（v1.3.1 内置产品目录）、R3（v1.4.0 分场景选择/备用切换）、F1～F5b；未提前实现。 |
+| 变更 | **新增文件**：`src/OCRPlus/Providers/OcrProfileCatalog.cs`（内置接口 ID 目录与旧服务商映射）、`src/OCRPlus/Services/ConfigMigration.cs`（v1→v2 迁移与接口配置校验）、`src/OCRPlus/Windows/ConfigRecoveryWindow.xaml(.cs)`（启动配置显式恢复窗口）、`src/OCRPlus/Windows/ConfigImportFlow.cs`（导入共享交互：文件选择/密码仅加密文件请求/摘要确认）、`tests/OCRPlus.Tests/ConfigMigrationTests.cs`、`ConfigTransferTests.cs`、`PasswordDialogTests.cs`；`OCRPlus-执行报告.md`（本文件）。<br>**修改文件**：`Windows/SettingsWindow.xaml(.cs)`（数据区新增默认不选的「包含 API 密钥（需要密码）」复选框；导出默认 `OCRPlus-settings.json` JSON、固定文件名、覆盖确认、未保存修改拒绝导出；导入改走结构化 `ConfigImportFlow`；保存/恢复默认使用接口模型字段；更新日志）、`Windows/PasswordDialog.xaml(.cs)`（确认密码与 `DialogResult` 修复）、`Services/ConfigTransfer.cs`（重写为 C1 新 JSON 格式 + 旧 `.ocrp` 只读兼容 + 结构化状态 + 原子导出 + `PrepareApply`/导入摘要/凭据缺失检查）、`Services/ConfigService.cs`（单份主配置、临时文件+回读校验+原子替换、停止备份轮换、`LoadMain` 状态化、恢复候选、`IsProtectedPath`）、`Services/AppConfig.cs`（`ConfigVersion`、`OcrProfileSettings`、`Clone` 同步）、`AppController.cs`（启动先解析配置、不可用时显示恢复窗口、运行期初始化拆分；保存/导入失败回滚保持不变）、`Providers/ProviderFactory.cs`（按 `Ocr.DefaultProfileId` 选服务商与缓存键，兼容旧 `OcrProvider` 回退）、`Providers/TencentCloudClient.cs`（修复发现的一个潜在缺陷：`StringContent` 的 mediaType 不能带 `; charset=utf-8`，否则构造即抛 `FormatException`；改为 `application/json` 由 `StringContent` 自动追加 charset，与签名 canonical header 一致）、`tests/OCRPlus.Tests/ConfigServiceTests.cs`（按 C1 重写）、`README.md`（配置保存/导入导出/迁移说明与升级说明）、`OCRPlus-迭代需求.md`（用户新增需求原文，随提交保留）。<br>**行为变化**：① `config.json` 仅维护一份，不再自动创建/轮换 `config.json.bak`（已有旧备份保留不删）；主配置缺失/损坏/版本不受支持时不再静默回退，启动进入恢复窗口，用户确认后才恢复/导入/重置；② 导出改为带 `Format: OCRPlusSettings` / `Version: 1` 的 JSON，默认 `Settings` 不含任何凭据；勾选包含密钥时 `EncryptedPayload` 加密整份可迁移配置；旧 `.ocrp` 不再导出、仅支持导入；③ 导入需确认摘要后一次应用，失败回滚；普通 JSON 混入凭据字段拒绝；跨服务商备用接口默认关闭；④ 配置正文升级 `ConfigVersion=2`，旧版自动迁移并映射接口 ID；⑤ 修复腾讯云请求构造缺陷（`FormatException`，此前模拟请求测试首次暴露）。<br>**配置兼容性**：旧版 `config.json`（缺 `ConfigVersion`/`Ocr`）可加载并在内存迁移为 v2 后原子写回（保留密钥、翻译服务商、热键、开关；无 `.bak`/`.tmp` 残留）；旧 `.ocrp`（type 0 DPAPI / type 1 密码 AES）继续可导入并迁移；旧 `config.json.bak` 与 `%APPDATA%\OCRPlus\config.json` 仅作为显式恢复候选；配置导出/导入外层格式为本次新增，旧版程序不识别新的 JSON 导出文件（按需求仅要求旧版文件导入兼容）。 |
+| 验证 | **构建**：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 3 个警告**（2 个既有 `ScreenshotOverlayWindow` 可空警告 + 1 个测试分析器 `xUnit1031` 提示；原 `ConfigTransfer` 的 2 个 `SYSLIB0053` 警告已随 AES-GCM 构造修正消除）。<br>**自动化测试**：`dotnet test OCRPlus.sln -c Release` → **通过 138 / 失败 0 / 跳过 0 / 总计 138**（约 5 秒；全部使用模拟 HTTP/Provider/临时目录/测试剪贴板后端，不读取真实 Key、不访问云端）。分布：S1 日志 4；S2 百度 9；S3 OCR 服务 10 + 剪贴板 7；S4 翻译/划词 11 + 语言与映射 31 + 热键 9；**C1/R1 新增/改写 57**（ConfigService 18（含 Theory 行）、ConfigMigration 17、ConfigTransfer 21、PasswordDialog 1）。<br>**C1 关键测试覆盖**：10 次连续保存仅单份主配置；校验/替换失败保留旧配置并清理临时文件；普通/加密 JSON 导出内容检查（无凭据字段与值）；普通 JSON 在已有凭据/新机器导入（保留目标机凭据、检测缺失凭据）；加密 JSON 往返凭据一致；旧 OCRP type 0/1 导入（含错误密码、损坏、截断）；误选内部 `config.json` 明确提示；未知外层版本、未知 ConfigVersion/接口 ID、普通 JSON 混入凭据；受保护导出路径；导出写失败保持已有文件；跨服务商备用关闭；导入后再保存/重载无备份残留；`PasswordDialog` 确定/取消/空密码/密码不一致。<br>**R1 关键测试覆盖**：两家旧配置映射与字段保留、重复加载幂等、未知版本/接口 ID 错误、`Clone`、服务商按接口 ID 选择、旧版与迁移后百度/腾讯模拟请求的路径/Action/版本/参数逐项一致（含 `GeneralBasicOCR` / `general_basic`、`language_type` 等）。<br>**隔离目录可执行回归**（`D:\Mine\Code\Zcode\OCR_run_v130_c1\OCRPlus.exe`，独立发布，未触碰 `publish\`）：<br>· 全新安装：启动存活，仅生成 `config.json`（DPAPI，`ConfigVersion=2`、`DefaultProfileId=baidu.general-basic`、`OcrProvider=Baidu`、`FirstRunDone=True`），无 `.bak`/`.tmp`/`crash.log`。<br>· 旧版 Tencent 配置启动：自动迁移为 `ConfigVersion=2`、`DefaultProfileId=tencent.general-basic`、`SecretId=SID_SIM` 保留；目录只有 `config.json` 与 exe；无 `crash.log`。<br>· 主配置损坏（垃圾字节）+ 有效旧备份：启动显示配置恢复窗口；**打开窗口期间主配置字节未被改写**（无静默回退/覆盖）；通过 UI Automation 点击「从此来源恢复」后应用存活、`config.json` 恢复为 v2 且 `OcrApiKey=AK_BAK`、旧备份字节未变、无 `crash.log`。<br>**复现证据**：见第 1 节（修复前 ShowDialog 返回 False；修复后 PasswordDialogTests 断言通过）。 |
+| 遗留 | **未验证项（明确标记，未虚报通过）**：<br>1. 设置页「导出配置…/导入配置…」中真实 Windows 文件保存/打开对话框的手工交互（默认文件名、覆盖确认、取消路径）：核心逻辑（ConfigTransfer/密码框/导入确认与合并/原子应用）已被自动化覆盖，文件对话框本身未做 UI 自动化，需人工确认一次。<br>2. 配置恢复窗口的「导入配置…」「重置设置」按钮的完整 UI 路径（恢复窗口显示、源确认恢复已做 UI 自动化；导入/重置涉及文件对话框与 MessageBox 确认，未自动化）。<br>3. 设置页导入遇到热键冲突时失败回滚的完整 UI 路径：`HotkeySet.TryReplace` 回滚、`TryApplySettings` 保存失败回滚已有单元测试/代码路径覆盖，但设置窗口弹窗与 UI 状态保持未做自动化 UI 测试。<br>4. “跨 Windows 用户”加密 JSON 往返：AES-GCM + PBKDF2 加解密路径不依赖 DPAPI，已在本机自动化测试验证密码往返；未在第二个 Windows 账户实际执行。<br>5. 真实旧版 v1.2.9 程序产生的 `.ocrp` 文件：按旧版实现格式构造同结构样本（DPAPI 与密码两型）测试并迁移成功，未用旧二进制实际导出样本（旧导出版本本身存在 PasswordDialog 缺陷，界面上无法完成密码导出）。<br>6. 旧备份恢复后重复迁移/再次保存/重启的完整路径：单元测试覆盖迁移幂等、恢复候选、保存/重载；隔离回归覆盖损坏主配置→确认恢复。<br>7. R2/R3 功能（v1.3.1/v1.4.0）按范围未开发、未验证。<br>**阻塞原因**：真实文件对话框/多 Windows 账户 UI 交互超出当前自动化范围；本轮仅交付 C1/R1 范围。<br>**对下一包影响**：R1 配置模型已稳定（`Ocr.DefaultProfileId` 等字段、`ConfigVersion=2`、`OcrProfileCatalog` 支持继续增加内置接口 ID）；R2 只需扩展 `OcrProfileCatalog`/Provider 请求构建与设置页产品选择；`ConfigMigration` 负责继续校验未知 ID；C1 导入导出流程已支持新字段自动往返（字段均在 `PortableSettings/PortableConfig` 与 `CanonicalJson` 中同步）。`ProviderFactory` 已按接口 ID 缓存；`TencentCloudClient.Http` 可注入便于后续模拟测试。 |
+| 回退 | **源码回退**：本轮变更前 v1.3.0 已推送 GitHub `main`（commit `d84d59c`）；可 `git checkout d84d59c -- .`（或 `git revert` 本次补修提交）恢复到 C1/R1 之前状态；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。<br>**发布包回退**：本轮**未修改 `publish\`**（`OCRPlus.exe` 仍为 v1.2.9，`publish\config.json` 806 字节原样保留）；正式发布前建议先复制一份 `publish\config.json` 作为升级前配置副本。隔离回归目录 `D:\Mine\Code\Zcode\OCR_run_v130_c1` 可直接删除。<br>**配置回退**：新版本启动会把旧配置升级为 `ConfigVersion=2` 并原子写回（不创建备份）；若需回退到 v1.2.9 程序，预先留存的旧配置样本可覆盖 `publish\config.json`（v1.2.9 可读取旧字段；v2 配置包含新增 `Ocr` 字段与 `ConfigVersion`，v1.2.9 会忽略未知字段并读取 `OcrProvider`，仍可工作）。本机用户现有 `publish\config.json` 未触动。 |
+
+---
+
+### 3. C1/R1 实现要点补充
+
+- **配置文件行为**：`config.json`（DPAPI 加密，程序目录或 `%APPDATA%\OCRPlus`）；`config.json.bak` 不再创建/轮换，仅作为恢复候选；临时文件 `config.json.tmp` 同目录写入、回读解密/反序列化/迁移校验后 `File.Move` 原子替换，`finally` 清理；导出使用 `目标路径 + .tmp` 同规则校验后替换。
+- **恢复流程**：`ConfigService.LoadMain` 返回结构化状态 `Ok / Missing / Corrupt / Unsupported`；主配置可读时绝不看备份；`Missing` 且无任何配置 → 全新安装默认初始化；`Missing/Corrupt` 且存在有效旧备份/旧目录配置 → `ConfigRecoveryWindow` 展示来源、路径、时间与摘要，点击对应恢复按钮（即确认）才写入；`Unsupported`（未知版本/接口 ID）显示明确错误、不提供旧备份自动恢复；窗口同时提供导入配置/重置设置/退出；重置前有确认且确认前不写默认值。
+- **导出 JSON 格式**：
+  - 普通：`{ "Format": "OCRPlusSettings", "Version": 1, "Settings": { ConfigVersion, OcrProvider, TranslateProvider, Ocr { DefaultProfileId, ScreenshotProfileId, ClipboardProfileId, FallbackProfileId, EnableFallback }, Hotkeys { ScreenshotOcr, ClipboardOcr, TranslateSelection }, AutoCopyAfterOcr, AutoStart } }`（无任何凭据字段，无 FirstRunDone）。
+  - 包含密钥：`{ "Format": "OCRPlusSettings", "Version": 1, "EncryptedPayload": "<Base64(salt16+nonce12+tag16+AES-GCM cipher)>" }`；明文为不含 `FirstRunDone` 的完整可迁移配置（含 Baidu/Tencent 凭据），PBKDF2-SHA256 100k + AES-GCM。
+- **导入结构状态**：`Ok / NeedPassword / WrongPassword / DecryptFailed / InternalConfigFile / InvalidFormat / UnsupportedFormatVersion / UnsupportedConfig / CredentialsNotAllowed / InvalidPath / ReadFailed / WriteFailed / InvalidArgument`；密码提示仅由 `NeedPassword` 触发，不再通过提示文字判断。
+- **导入应用**：`PrepareApply` 普通 JSON 保留本机凭据、含密钥文件替换凭据、保留本机 `FirstRunDone`、跨服务商备用强制关闭并提示；`BuildImportSummary` 展示服务商/接口、翻译服务商、截图/剪贴板/备用接口、热键、自启动、自动复制、密钥处理方式与提示。
+- **R1 校验**：`ConfigMigration.Normalize` 校验 `DefaultProfileId` 必填且为内置 ID、场景/备用 ID 若填写必须为内置 ID、启用备用必须指定备用 ID；`OcrProvider` 与 profile 服务商保持同步（兼容字段仅展示/旧版读取）。
+- **顺带修复的既有缺陷**：`TencentCloudClient` 构造请求内容时 `StringContent(..., "application/json; charset=utf-8")` 会抛 `FormatException`（mediaType 不能含参数），导致腾讯云 OCR/翻译请求在发送前失败；已改为 `new StringContent(payload, Encoding.UTF8, "application/json")`（实际头仍为 `application/json; charset=utf-8`，与签名串一致）。该问题由 R1「迁移前后模拟请求比对」测试首次触发。
+
+### 4. 验证命令记录
+
+```text
+# 环境（项目根目录）
+dotnet --list-sdks                       # 系统 PATH 的 dotnet 无 SDK 输出（既有环境限制）
+C:\Users\Administrator\AppData\Local\Microsoft\dotnet\dotnet.exe --list-sdks
+# => 8.0.424
+
+# 构建
+dotnet build OCRPlus.sln -c Release
+# => 0 个错误，3 个警告（2 个既有主工程警告 + 1 个测试分析器提示）
+
+# 自动化测试
+dotnet test OCRPlus.sln -c Release
+# => 已通过! - 失败: 0，通过: 138，已跳过: 0，总计: 138
+```
+
+隔离回归发布包：`D:\Mine\Code\Zcode\OCR_run_v130_c1\OCRPlus.exe`（FileVersion 1.3.0.0；与 `publish\` 独立；`publish\` 保持 v1.2.9 未动）。
+
+**版本号说明**：v1.3.0 尚未写入/分发到 `publish\`（当前发布物仍为 v1.2.9），本轮按“未分发”继续使用 `1.3.0`；如审核认为之前推送的 v1.3.0 源码提交已构成分发，可在正式发布前改用独立修订号。
+
+
+---
+
+## 三、v1.3.1（R2）
+
+- 执行日期：2026-12-18
+- 执行基线：v1.3.0 补修提交 `a0f8751`（C1、R1 已通过）
+- 目标版本：v1.3.1，仅执行需求文档中的 **R2（内置百度和腾讯多种 OCR 接口，支持选择与单独测试）**；未提前实现 R3、F1、F2、F4、F5 等功能
+- 交付结论：R2 代码、文档、自动化测试、隔离目录构建与 UI 冒烟验证已完成，未执行正式发布（`publish/` 保持 v1.2.9 未动）
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 工作包 | R2；基线 v1.3.0（`a0f8751`）；目标版本 v1.3.1 |
+| 完成条目 | 1. 官方文档核验与内置产品目录（百度 4 个、腾讯云 3 个），附链接与核验日期 2026-12-18；2. 设置页先选服务商再选产品，无自定义 URL/签名脚本/JSON；3. 每项展示接口/用途/语言/坐标/权限/计费链接/核验日期/最近测试状态；4. 区分“验证凭据”与“测试此接口”，测试前提示可能计费，确认后使用内置完整 PNG 文字样图实际调用所选产品；5. 保存门禁（默认接口与配置模型中的备用接口）、凭据/产品参数变更后重新测试、未变更时离线可保存无关设置；6. 测试状态仅进程内存，不写入配置/导出包；7. 每个产品参数白名单、路径/Action/版本/地域一致性与成功/空结果/权限不足/额度错误/异常响应测试；8. 重启与导入后选择保持、同服务商切换无需重填密钥；9. 版本号 1.3.1、README、核验文档、执行报告 |
+| 未纳入/未完成条目 | 备用接口 UI、分场景接口选择、OCR 历史、合并换行、截图翻译等属于后续 v1.4.0 R3/F1/F2/F4，本轮未开发（R2 仅实现配置模型中的备用保存门禁） |
+| 真实账号实测 | 未进行（没有读取/使用用户真实 API 密钥，也未调用真实云端接口），所有云端行为由模拟 HTTP 测试覆盖；未验证项见第 4 节 |
+
+### 2. 变更清单与行为说明
+
+#### 2.1 文件清单
+
+修改：
+
+- `.gitignore`：忽略用户导出文件 `OCRPlus-settings.json`（未删除该文件）
+- `README.md`：R2 产品选择、验证/测试、保存门禁、测试状态、升级说明、目录结构、文档链接
+- `src/OCRPlus/OCRPlus.csproj`：版本 `1.3.0` → `1.3.1`
+- `src/OCRPlus/Providers/OcrProfileCatalog.cs`：完整 7 个内置产品目录（ID、名称、用途、语言、坐标能力、权限要求、文档/计费链接、核验日期、端点/Action、Version/Region、允许参数白名单、可用性提示）；`ToString()` 返回展示名
+- `src/OCRPlus/Providers/IOcrProvider.cs`：OCR 接口新增 `ProfileId`、`ValidateCredentialsAsync`、`TestProfileAsync`，移除旧 `TestAsync`
+- `src/OCRPlus/Providers/BaiduOcrProvider.cs`：按所选百度产品使用对应路径与参数白名单；分离 OAuth 凭据验证与实际识别测试；响应结构加固（异常 JSON/字段类型返回 `invalid_response`）；测试样图完整 PNG 校验、识别文本非空校验
+- `src/OCRPlus/Providers/TencentOcrProvider.cs`：按所选腾讯产品发送对应 Action/Version/Region 与白名单参数（仅 `GeneralBasicOCR` 白名单允许并发送 `LanguageType=auto`）；分离凭据验证（空图片最小鉴权请求，不标记通过）与接口测试；响应结构加固
+- `src/OCRPlus/Providers/TencentCloudClient.cs`：加固非对象/异常 `Response`/`Error` 响应解析
+- `src/OCRPlus/Providers/ProviderFactory.cs`：按 `Ocr.DefaultProfileId` 解析并创建对应产品 provider；缓存键包含产品 ID；未知 ID 明确报错
+- `src/OCRPlus/Services/ConfigTransfer.cs`：导入摘要使用“服务商 · 产品”完整展示名
+- `src/OCRPlus/AppController.cs`：导入配置后清空本轮测试状态（`OcrTestStatusStore.Clear()`），避免跨配置包继承
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：服务商→产品选择、产品信息面板、计费说明/产品文档链接、验证凭据/测试此接口按钮、可能计费确认框、最近测试状态显示、保存门禁与忙碌禁用、版本日志更新
+- `src/OCRPlus/Windows/ConfigRecoveryWindow.xaml.cs`：恢复候选摘要使用完整“服务商 · 产品”名
+- `src/OCRPlus/Windows/FirstRunWindow.xaml`：引导文案更新为服务商/产品选择、验证凭据、测试此接口说明
+- `tests/OCRPlus.Tests/TestInfrastructure.cs`：`FakeOcrProvider` 适配新 `IOcrProvider` 接口
+
+新增：
+
+- `src/OCRPlus/Services/OcrTestSample.cs`：运行时生成 640×180、文字 `OCR TEST 12345` 的无敏感信息 PNG 样图；`IsValidPng` 校验签名、IHDR 尺寸、chunk 边界与 IEND 末尾一致
+- `src/OCRPlus/Services/OcrTestStatusStore.cs`：进程内测试状态（SHA-256 指纹键包含产品定义/端点参数/对应服务商凭据，不保存明文凭据，不落盘/不导出/不写日志）与保存门禁
+- `docs/ocr-provider-catalog.md`：官方文档链接、核验日期、逐项字段/参数/权限/计费/缺口与维护约定
+- `tests/OCRPlus.Tests/OcrProfileCatalogTests.cs`：目录元数据、参数白名单、默认值/顺序、样图完整性、工厂路由缓存
+- `tests/OCRPlus.Tests/OcrTestStatusStoreTests.cs`：状态存取、指纹失效、保存门禁（默认/备用/跨服务商/凭据/无关设置/未知配置）、全产品配置保存往返、普通与加密配置包保留选择且不带测试状态
+- `tests/OCRPlus.Tests/BaiduOcrProviderR2Tests.cs`：百度 4 个产品成功/空结果/权限不足/额度错误/异常响应、请求路径与表单白名单、JSON 解析、凭据验证/接口测试/无效样图/缺少密钥
+- `tests/OCRPlus.Tests/TencentOcrProviderR2Tests.cs`：腾讯 3 个产品成功/空结果/权限不足/额度错误/异常响应、Action/Version/Region/请求体白名单、JSON 解析、凭据验证/接口测试/无效样图/缺少密钥
+
+#### 2.2 行为变化
+
+1. **产品目录与选择**
+   - 百度：默认 `baidu.general-basic`（`general_basic`）；候选 `baidu.general`（`general`）、`baidu.accurate-basic`（`accurate_basic`）、`baidu.accurate`（`accurate`）。
+   - 腾讯云：默认 `tencent.general-basic`（`GeneralBasicOCR`）；候选 `tencent.general-accurate`（`GeneralAccurateOCR`）、`tencent.general-fast`（`GeneralFastOCR`）；Version 均为 `2018-11-19`，默认 Region `ap-guangzhou`。
+   - 设置页先选择服务商，再选择该服务商的产品；不提供自定义 URL、签名脚本或任意请求 JSON。
+   - 含位置/坐标的接口仍只输出可编辑纯文本，忽略 `location`/`Polygon` 等坐标字段。
+2. **产品信息展示**
+   - 展示稳定接口 ID、实际请求路径/Action、Version/Region（腾讯）、用途、语言与坐标能力、权限要求、计费链接、官方文档链接、核验日期 2026-12-18 与可用性提示；明确“免费额度、共享规则与计费以服务商账号实际为准（不假定各产品独享额度）”，不写死 1000 次。
+3. **验证凭据 vs 测试此接口**
+   - “验证凭据”：百度仅调用 OAuth 令牌端点，不调用 OCR 接口；腾讯发送 `ImageBase64=""` 最小鉴权请求，仅 `AuthFailure*`/`UnauthorizedOperation`/响应异常判失败，其它业务错误视为鉴权通过且提示“未执行识别”。不写入接口测试状态、不代表接口测试通过。
+   - “测试此接口”：先弹出“可能产生费用”确认框；用户确认后使用内置完整 PNG 文字样图调用界面所选产品；要求识别文本非空且包含字母或数字才判定通过；截断/损坏图片在发请求前判为无效。仅调用所选产品端点/Action，不触发备用接口，不进入历史（本轮尚无备用执行逻辑与历史功能）。
+4. **保存门禁**
+   - 新选默认产品、更改当前产品对应凭据、启用/更换备用产品（配置模型字段）或更改已启用备用产品对应凭据时，必须存在该产品 + 当前凭据的“测试通过”状态才能保存；仅凭据验证通过不满足门禁；测试失败不满足门禁；旧产品通过状态不能解锁新产品。
+   - 未更改 OCR 接口/凭据时（例如离线修改热键、自启动、自动复制、翻译配置，或关闭备用接口）允许直接保存；进程重启后测试状态为空但未改接口/凭据仍可保存。
+   - 导入配置后清空测试状态，避免跨机器/配置包继承；导入保留所选产品，但之后在设置中切换接口或改凭据仍需在本机“测试此接口”通过。
+5. **配置与重启兼容**
+   - 配置正文仍为 `ConfigVersion = 2`，未新增配置字段；旧版升级仍映射到 `baidu.general-basic` / `tencent.general-basic`，保留原默认值。
+   - 测试状态仅位于进程内存，不写入 `config.json`、不进入配置导出包、不写入诊断日志。
+   - 同服务商切换产品不要求重新填写密钥；切换产品后重新选择同一产品仍使用同一套密钥输入框。
+6. **错误与解析加固**
+   - 百度/腾讯异常响应（非 JSON、根/字段类型异常、缺失 `words_result`/`TextDetections` 等）统一归为 `ProviderException("invalid_response")`；权限/额度错误保留官方错误码，不重试刷新（百度令牌 110/111 原有最多刷新重试一次逻辑不变），不自动切换其它产品。
+
+#### 2.3 配置兼容性说明
+
+- 本轮未改变 `ConfigVersion`、配置字段或加密方式，兼容 v1.3.0 C1/R1 的配置、导出 JSON（普通/加密）与旧 `.ocrp` 导入。
+- R2 新选择的产品 ID（如 `baidu.accurate`、`tencent.general-accurate`）仅存在于 v1.3.1；若用户保存了新选择后回退到 v1.3.0，旧版会报未知接口 ID，需要先切回默认接口或恢复旧配置备份（见回退步骤）。
+
+### 3. 验证
+
+#### 3.1 环境与构建
+
+- 环境：Windows 10.0.19045 x64；单显示器 1920×1080 @125%；Git Bash；单测/构建使用本机用户目录 .NET SDK 8.0.424（`C:\Users\Administrator\AppData\Local\Microsoft\dotnet\dotnet.exe`）；无真实 API Key。
+- 构建命令：
+  ```bat
+  C:\Users\Administrator\AppData\Local\Microsoft\dotnet\dotnet.exe build OCRPlus.sln -c Release
+  ```
+  结果：**成功，0 错误，3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2、`ClipboardServiceTests.cs` xUnit1031 ×1，本轮未改动这两处）。
+- 自动化测试命令：
+  ```bat
+  C:\Users\Administrator\AppData\Local\Microsoft\dotnet\dotnet.exe test OCRPlus.sln -c Release
+  ```
+  结果：**通过 256，失败 0，跳过 0**（基线 138 → 新增/展开 118 个测试用例；约 5 秒）。
+  - 测试全程使用 `FakeHttpHandler` / 模拟 provider，无真实 API Key、无真实云端请求。
+  - 说明：验证过程中一次全量运行曾出现现有 `ClipboardServiceTests` 因本机剪贴板瞬时占用失败，随后复跑及最终运行通过；本轮未改动剪贴板逻辑，记录为测试稳定性备注。
+
+#### 3.2 隔离目录发布与 UI 冒烟
+
+- 发布命令（不触碰 `publish/` 与用户配置）：
+  ```bat
+  dotnet publish src\OCRPlus\OCRPlus.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o D:\Mine\Code\Zcode\OCR_run_v131
+  ```
+- 隔离产物：`D:\Mine\Code\Zcode\OCR_run_v131\OCRPlus.exe`（146,287,627 字节；SHA-256 前缀 `22e37dea24e2332fd7d487556662ffbe68129796f51f7ab09e770475f7c007a5`）。
+- 隔离目录为全新空目录；首次启动生成独立 `config.json`（DPAPI 加密），未读取/修改项目根目录或 `publish/` 的配置与密钥。
+- UI 自动化冒烟（PowerShell UIAutomation + Win32 对话框处理）结果：**42 PASS / 0 FAIL**，覆盖：
+  - 首次启动引导窗口、进入设置页；标题与关于区版本为 `v1.3.1`，更新日志包含 v1.3.1；
+  - 默认服务商“百度智能云”、默认产品“通用文字识别（标准版）”；产品信息展示接口 ID、实际 REST 路径/请求方式、用途、语言、坐标、权限、计费与共享额度说明、核验日期；
+  - “测试此接口”弹出可能计费确认框，包含内置文字样图、真实调用与是否继续说明；选择否后不调用、测试状态仍为未测试；
+  - 无密钥点击“验证凭据”立即给出明确失败提示，不写接口测试状态；
+  - 切换服务商到腾讯云后产品重置为 `GeneralBasicOCR`，信息展示坐标、老客户提示与待账号实测；切换到 `GeneralAccurateOCR` 后信息更新为对应 Action/Version/Region、`ConfigID=MulOCR` 说明与相关接口提示；
+  - 未测试新产品点击保存弹出保存门禁提示并保持设置窗；切回原默认产品（未变更接口/凭据）点击保存成功关闭；保存后进程继续驻留托盘，隔离目录写入 `config.json`，无 `crash.log`、未意外生成导出文件。
+  - 冒烟截图（仅存于临时目录，未入仓库）：设置页百度默认、设置页腾讯高精度、测试确认框、保存门禁提示、全屏布局。
+- 重启与单实例回归脚本结果：**7 PASS / 0 FAIL**：已有配置启动正常常驻且不重复弹出首次引导；第二实例被单实例互斥拦截，提示包含 `v1.3.1`，关闭提示后退出；第一实例不受影响；未生成 `crash.log`。
+- 正式发布目录 `publish/` 保持原样（v1.2.9，未运行 `scripts\publish.bat`）；根目录用户导出文件 `OCRPlus-settings.json` 未修改/未提交，已加入 `.gitignore`。
+
+### 4. 未验证项与遗留（明确标记，不得视为已通过）
+
+1. **真实账号开通与权限（待账号验证）**：未登录百度智能云/腾讯云控制台，未验证账号是否已开通文字识别、各产品权限、欠费/停服/受限状态。
+2. **真实云端调用与计费（未验证）**：全部请求-响应使用模拟 HTTP；未对真实免费额度、共享资源包规则、超额计费、实际账单进行测试；目录/UI 不写死额度数值。
+3. **腾讯云老客户续费限制（待账号实测）**：`GeneralBasicOCR` 与 `GeneralFastOCR` 官方 API 概览列在“仅老客户续费相关接口”下；新账号能否开通/调用未实测，界面与目录已标“待账号实测”；不可用时需改选 `GeneralAccurateOCR`。
+4. **腾讯云“验证凭据”空图片请求线上行为（未验证）**：官方无独立令牌校验端点；`ImageBase64=""` 最小请求的真实返回码、是否计入调用次数/计费未实测。当前只把 `AuthFailure*`/`UnauthorizedOperation`/响应格式异常判为凭据失败，其它业务错误视为鉴权通过且不标记接口测试通过。
+5. **腾讯云语言/参数细节（未验证）**：`GeneralAccurateOCR` 的 `ConfigID=MulOCR` 多语种与 `GeneralBasicOCR` 的 `LanguageType` 完整枚举未逐项实测；首版固定发送默认通用参数（`GeneralBasicOCR` 发送 `auto`），不提供任意参数入口；`GeneralFastOCR` 请求参数表未列出 `LanguageType`，故不发送。
+6. **百度产品控制台权限与计费子项（未验证）**：官方文档的端点/主要参数/响应字段已核对，账号级应用权限、价格与免费额度未逐一在控制台确认。
+7. **真实云端“测试此接口”成功路径 UI**：未使用真实账号在隔离 UI 中完成一次通过的云端识别测试（避免未经用户确认产生费用）；Provider 请求构建/样图/通过判定由模拟 HTTP 测试覆盖，UI 确认框、无密钥失败、门禁保存均已实测。实际计费测试需用户在 v1.3.1 设置页主动点击并确认。
+8. **浏览器链接可达性**：“计费说明”“产品文档”按钮代码通过系统默认浏览器打开目录中的官方链接，未逐一进行真实浏览器页面可达性测试。
+9. **本轮未重测的旧功能**：F4 截图框选、Ctrl+Shift+F4 剪贴板识别、Ctrl+Shift+D 划词翻译、Esc 取消、托盘菜单退出、结果/翻译窗口交互本轮未改动亦未在隔离 UI 中逐项重测（沿用 v1.3.0 验证记录）；正式发布前仍应按需求文档第 8 节复测，尤其是真实截图/剪贴板/托盘退出路径。
+10. **跨机器配置包导入 UI**：配置迁移/JSON 往返/加密往返/选择保留由自动化测试覆盖；本轮未在 UI 中完整走真实文件选择对话框的导入/导出流程（C1 已有回归记录）。
+11. **备用接口与场景接口 UI**：属于 v1.4.0 R3，本轮未开发；保存门禁已对配置模型中的备用接口字段做校验，但设置页暂无备用/截图/剪贴板接口选择控件。
+
+### 5. 回退步骤
+
+1. **源码回退**：执行 `git checkout a0f8751 -- .` 或重置到基线提交 `a0f8751`；本轮新增的 R2 文件（`docs/ocr-provider-catalog.md`、`Services/OcrTestSample.cs`、`Services/OcrTestStatusStore.cs`、4 个 R2 测试文件、本报告）如回退版本不需要可一并移除。
+2. **发布包回退**：`publish/` 未被本轮修改，仍为 v1.2.9；若后续按流程发布 v1.3.1 后需回退，恢复 v1.3.0 或 v1.2.9 发布目录即可。隔离测试目录 `D:\Mine\Code\Zcode\OCR_run_v131` 可在确认不需要后删除。
+3. **配置与密钥**：
+   - 本轮未修改/读取用户真实 `publish/config.json` 或根目录 `OCRPlus-settings.json`；它们保持原样。
+   - 若用户在 v1.3.1 中保存了 R2 新选产品（如 `tencent.general-accurate`），回退到 v1.3.0 时旧版不认识这些产品 ID：先在 v1.3.1 设置中切回默认产品（百度“通用文字识别（标准版）”或腾讯“通用印刷体识别”）并保存，或先手动导出配置/备份 `config.json`；如旧版仍无法读取，可在备份后让旧版启动恢复窗口重置配置，再导入旧配置备份。仅使用默认接口的配置可直接被 v1.3.0 读取（`ConfigVersion` 仍为 2）。
+   - 测试状态从不落盘，无需清理；回退/重启后自然清空。
