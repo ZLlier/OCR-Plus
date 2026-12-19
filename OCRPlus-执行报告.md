@@ -949,3 +949,12 @@ dotnet test OCRPlus.sln -c Release
 
 - 尚未执行正式发布：`publish/` 仍为 v1.6.2，`v1.6.3` 尚未创建 GitHub Release/publish 更新；待用户测试 `OCR_run_v163\OCRPlus.exe` 确认后，再按流程发布 v1.6.3（更新 publish、创建 Release、上传 `OCRPlus.exe` 与 `OCRPlus-offline-ocr-1.0.0.zip` 资产）。
 - 源码回退：删除 v1.6.3 提交即可回到 v1.6.2 代码；配置格式未新增字段，旧配置无缝兼容，无数据迁移/回退清理。
+
+### 6. 发布完成（用户回复“通过”后）
+
+- 用户测试确认 v1.6.3 后执行 `scripts\publish.bat`：`publish\OCRPlus.exe` 更新为 **79,359,609 字节**，SHA-256 `ed7673150af5a3cb3e1f5b7f057d0c485ad51164a8d5cd0224800eda3e2983a9`，FileVersion 1.6.3.0，ProductVersion `1.6.3+ff17f89…`（与隔离测试目录 `OCR_run_v163` 同一 SHA-256）；发布前后 `publish\config.json`（1270 B，mtime 1797685661）与 `publish\config.json.bak`（774 B，mtime 1786719468）大小与 mtime 均未变化，未读取/未修改；清理 publish 中 dotnet publish 产生的 import lib 与 crash.log，保留 pdb。
+- GitHub Release v1.6.3 已创建并发布：https://github.com/ZLlier/OCR-Plus/releases/tag/v1.6.3 （tag `v1.6.3` → commit `ff17f89`），先建草稿上传两个资产后再发布，避免 latest 短暂缺少离线组件。
+  - `OCRPlus.exe`：79,359,609 B，API digest `sha256:ed7673150af5a3cb3e1f5b7f057d0c485ad51164a8d5cd0224800eda3e2983a9`，state=uploaded。
+  - `OCRPlus-offline-ocr-1.0.0.zip`：27,440,471 B，SHA-256 `186adc7d9a39301c001d2f3c67fa8798154d2dd1bc9a8aac68fdecde00d41525`，state=uploaded（组件此前清理时删除，本次通过 GitHub Release API 从 v1.6.2 资产分区段重新下载 27,440,471 B 并校验 SHA 一致后重新上传，确保 latest 资产完整）。
+  - GitHub API 确认 `releases/latest` 返回 v1.6.3 且两个资产摘要与本地一致。本机 `github.com` 直连仍受限，未能从浏览器端实测下载（与第十章相同）。
+- 清理：删除临时下载的分段文件、release body/JSON、下载脚本与构建缓存；`OCR_run_v163` 因用户测试实例仍在运行暂不删除（退出后可手动删除或下次清理）。`publish\config.json(.bak)`、根目录 `OCRPlus-settings.json`、`OCR_baseline_v1.2.9` 保留。
