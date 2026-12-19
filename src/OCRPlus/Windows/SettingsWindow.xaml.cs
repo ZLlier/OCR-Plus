@@ -18,6 +18,8 @@ public partial class SettingsWindow : Window
     private bool _loadingUi;
     private bool _ocrTestBusy;
     private bool _localInstallBusy;
+    private bool _themeSaved;
+    private HelpWindow? _helpWindow;
     private CancellationTokenSource? _localInstallCts;
     private string _localInstallMessage = "";
     private long _lastInstallProgressTick;
@@ -35,28 +37,29 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _controller = controller;
         Title = $"OCR+ 设置 v{AppInfo.Version}";
+        HeaderTitleText.Text = Title;
 
         OcrProviderCb.Items.Add("百度智能云");
         OcrProviderCb.Items.Add("腾讯云");
         OcrProviderCb.Items.Add("本地 OCR（离线）");
         TranslateProviderCb.Items.Add("百度翻译");
         TranslateProviderCb.Items.Add("腾讯云机器翻译");
+        ThemeCb.Items.Add("跟随系统");
+        ThemeCb.Items.Add("浅色");
+        ThemeCb.Items.Add("深色");
+        var workArea = SystemParameters.WorkArea;
+        if (Height > workArea.Height - 24) Height = Math.Max(560, workArea.Height - 24);
+        if (Width > workArea.Width - 24) Width = Math.Max(520, workArea.Width - 24);
         InitializeProfileOptions();
 
         LoadConfig();
-
-        // 关于区
-        VersionText.Text = $"OCR+ v{AppInfo.Version}";
-        ChangelogText.Text =
-            "v1.6.1  设置页支持从 GitHub Release 下载/卸载离线 OCR 组件；新增“本地 OCR 结果翻译前确认”开关（默认开启，可取消勾选避免每次弹窗）\n" +
-            "v1.6.0  新增可选离线 OCR（PP-OCRv6 small + ONNX Runtime CPU）：断网、无需云端凭据，组件版本/模型 SHA-256 校验，未启用不加载模型；本地错误不自动上传或切换云端；本地 OCR 后翻译前先确认目标服务商，拒绝保留原文不发送；升级保留原服务商\n" +
-            "v1.5.0  OCR 历史记录：默认关闭，仅记录成功识别的原文/时间/来源动作，最多 50 条，独立 DPAPI 加密存储，托盘查看支持搜索/复制/删除/清空，不进配置包或日志\n" +
-            "v1.4.1  新增“重新识别上次区域”（默认 Ctrl+Alt+R，可改键/禁用），按内存中最近有效框选区域重新截取当前屏幕并执行普通 OCR；结果窗对有效屏幕区域结果显示“重新识别”\n" +
-            "v1.4.0  分场景 OCR 接口（截图/剪贴板）与可选备用接口、智能合并换行/撤销、截图翻译、结果窗布局与快捷键、翻译窗原文预览/重试、可选的延迟识别进度提示\n" +
-            "v1.3.1  内置多 OCR 产品：百度 4 个 / 腾讯云 3 个通用识别接口，可选产品、验证凭据、测试此接口（内置样图，可能计费），未测试通过不能切换默认接口\n" +
-            "v1.3.0  稳定性与配置修复：单份本地配置与原子保存、JSON 配置导入导出（默认不含密钥）、旧配置迁移到接口配置模型、日志脱敏、百度鉴权复用、识别请求顺序与剪贴板保护、划词异步与热键校验\n" +
-            "v1.2.x  多语言方向、配置导出导入、结果窗可编辑/搜索/Esc、修复截图选区与窗口布局\n" +
-            "v1.0.0  首个版本（参考天若OCR）";
+        VersionText.Text = $"OCR+ v{AppInfo.Version} · 轻量屏幕 OCR / 划词翻译";
+        Loaded += (_, _) => ThemeManager.ApplyWindowChrome(this);
+        Closed += (_, _) =>
+        {
+            // 取消/关闭时撤销未保存的主题预览
+            if (!_themeSaved) ThemeManager.Apply(_controller.Config.Theme);
+        };
     }
 
     private void InitializeProfileOptions()
@@ -228,6 +231,7 @@ public partial class SettingsWindow : Window
             ShowProgressHintCb.IsChecked = cfg.ShowProgressHint;
             EnableHistoryCb.IsChecked = cfg.EnableHistory;
             ConfirmLocalTranslationCb.IsChecked = cfg.ConfirmLocalOcrTranslation;
+            ThemeCb.SelectedIndex = cfg.Theme == ThemeManager.Dark ? 2 : cfg.Theme == ThemeManager.Light ? 1 : 0;
             AutoStartCb.IsChecked = cfg.AutoStart;
             _pendingClearHistory = false;
 
@@ -282,6 +286,7 @@ draft.OcrProvider = provider;
         draft.ShowProgressHint = ShowProgressHintCb.IsChecked == true;
         draft.EnableHistory = EnableHistoryCb.IsChecked == true;
         draft.ConfirmLocalOcrTranslation = ConfirmLocalTranslationCb.IsChecked == true;
+        draft.Theme = SelectedTheme();
         draft.AutoStart = AutoStartCb.IsChecked == true;
         draft.FirstRunDone = true;
         return draft;
@@ -315,8 +320,48 @@ draft.OcrProvider = provider;
         c.ShowProgressHint,
         c.EnableHistory,
         c.ConfirmLocalOcrTranslation,
+        c.Theme,
         c.AutoStart,
     });
+
+    private string SelectedTheme() => ThemeCb.SelectedIndex == 2 ? ThemeManager.Dark
+        : ThemeCb.SelectedIndex == 1 ? ThemeManager.Light : ThemeManager.FollowSystem;
+
+    private void ThemeCb_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi) return;
+        ThemeManager.Apply(SelectedTheme());
+    }
+
+    private void Header_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+        if (e.OriginalSource is System.Windows.Controls.Button) return;
+        try { DragMove(); } catch { }
+    }
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void OpenHelp_Click(object sender, RoutedEventArgs e)
+    {
+        string key = (sender as FrameworkElement)?.Tag as string ?? "quickstart";
+        ShowHelp(key);
+    }
+
+    private void OcrProductDetail_Click(object sender, RoutedEventArgs e) => ShowHelp("ocr");
+
+    private void ShowHelp(string sectionKey)
+    {
+        if (_helpWindow != null)
+        {
+            _helpWindow.SelectSection(sectionKey);
+            _helpWindow.Activate();
+            return;
+        }
+        _helpWindow = new HelpWindow(sectionKey) { Owner = this };
+        _helpWindow.Closed += (_, _) => _helpWindow = null;
+        _helpWindow.Show();
+    }
 
     // ---------- 服务商 / OCR 产品切换 ----------
 
@@ -424,11 +469,11 @@ draft.OcrProvider = provider;
         var draft = BuildDraft();
         if (!draft.Ocr.EnableFallback)
         {
-            FallbackHintText.Text =
-                "备用接口默认关闭。开启后仅在主接口明确返回已核实的额度/配额错误码（百度 17/19/216604；腾讯云对应额度/配额错误）时最多切换一次；" +
-                "免费额度用完后服务商可能直接计费，不保证“用尽即切换”。";
+            FallbackHintText.Text = "";
+            FallbackHintText.Visibility = Visibility.Collapsed;
             return;
         }
+        FallbackHintText.Visibility = Visibility.Visible;
         if (string.IsNullOrWhiteSpace(draft.Ocr.FallbackProfileId))
         {
             FallbackHintText.Text = "已启用备用接口但尚未选择备用产品，请选择后再保存。";
@@ -440,15 +485,12 @@ draft.OcrProvider = provider;
         string text;
         if (OcrProfileCatalog.IsLocalProfile(draft.Ocr.FallbackProfileId))
         {
-            text = $"备用接口：{fbDisplay}（本机离线）。切换不会上传图片、不产生云端费用；" +
-                   "本地识别错误不会触发云端回退，仅当主接口返回已核实额度/配额错误码时最多切换一次。";
+            text = $"备用：{fbDisplay}（本机离线，不上传、无费用；本地错误不会切云端；仅主接口额度/配额错误时最多切换一次）";
         }
         else
         {
-            text = $"备用接口：{fbDisplay}。切换时会把当前图片再次发送给该接口，可能产生额外费用；" +
-                   "仅对已核实的额度/配额错误码生效，每个任务最多切换一次。";
-            if (cross)
-                text += "\n备用接口与当前主接口/场景接口属于不同服务商，切换时图片将再次上传给该服务商；保存前会要求确认。";
+            text = $"备用：{fbDisplay}（仅额度/配额错误时最多切换一次，可能产生额外费用）";
+            if (cross) text += "\n跨服务商：切换时会再次上传图片，保存前需确认。";
         }
 
         var providers = new HashSet<string>(StringComparer.Ordinal);
@@ -477,7 +519,7 @@ draft.OcrProvider = provider;
         {
             OcrProductInfoText.Text = "";
             OcrLastTestText.Text = "最近测试状态：未测试";
-            OcrLastTestText.Foreground = System.Windows.Media.Brushes.Gray;
+            ThemeManager.SetForeground(OcrLastTestText, "TextMuted");
             return;
         }
 
@@ -493,11 +535,10 @@ draft.OcrProvider = provider;
             var info = LocalOcrComponent.Inspect();
             bool dirExists = Directory.Exists(info.Directory);
             string state = info.Valid
-                ? $"已安装 v{info.ComponentVersion}（快速检查通过；完整版本/SHA-256 校验在「验证组件」、测试或识别时执行）"
-                : $"未安装或不可用：{info.Error}";
+                ? $"已安装 v{info.ComponentVersion}（完整校验在验证/测试/识别时执行）"
+                : $"未安装：{info.Error}";
             string installMsg = string.IsNullOrWhiteSpace(_localInstallMessage) ? "" : "\n" + _localInstallMessage;
-            LocalOcrInfoText.Text =
-                $"离线 OCR 组件目录：{info.Directory}\n状态：{state}\n组件包含 component.json、3 个 ONNX 模型、许可文件与运行库；未安装组件不影响基础版使用云端 OCR。{installMsg}";
+            LocalOcrInfoText.Text = $"组件目录：{info.Directory}\n状态：{state}{installMsg}";
             InstallOfflineComponentBtn.Content = _localInstallBusy
                 ? "取消下载"
                 : (dirExists ? "重新下载安装组件" : "下载并安装组件");
@@ -505,15 +546,7 @@ draft.OcrProvider = provider;
             UninstallOfflineComponentBtn.IsEnabled = !_ocrTestBusy && !_localInstallBusy && dirExists;
             ValidateOcrBtn.IsEnabled = !_ocrTestBusy && !_localInstallBusy;
             TestOcrProfileBtn.IsEnabled = !_ocrTestBusy && !_localInstallBusy;
-            OcrProductInfoText.Text =
-                $"接口：{def.Id}\n" +
-                "引擎：PaddleOCR PP-OCRv6 small + ONNX Runtime 1.32.0 CPU（完全本机离线，无网络调用）\n" +
-                $"用途：{def.Purpose}\n" +
-                $"语言：{def.Languages}\n" +
-                "坐标：仅输出可编辑纯文本\n" +
-                $"权限：{def.PermissionRequirement}\n" +
-                $"组件路径：{info.Directory}\n" +
-                $"提示：{def.AvailabilityNote}";
+            OcrProductInfoText.Text = "本地 OCR（离线） · PP-OCRv6 small\nPaddleOCR + ONNX Runtime CPU，本机识别不上传图片";
             ValidateOcrBtn.Content = "验证组件";
             TestOcrProfileBtn.Content = "测试本地组件";
             ValidateOcrBtn.ToolTip = "校验离线 OCR 组件版本与模型 SHA-256（不加载模型、不联网）";
@@ -524,22 +557,10 @@ draft.OcrProvider = provider;
             return;
         }
 
-        string coord = def.SupportsCoordinates
-            ? "支持返回文字坐标（本工具首版仍输出可编辑纯文本）"
-            : "不返回坐标";
-        string endpointLine = def.Provider == "Tencent"
-            ? $"请求：{def.Endpoint}（Action，Version {def.ApiVersion}，默认 Region {def.DefaultRegion}，TC3-HMAC-SHA256）"
-            : $"请求：{def.Endpoint}（百度 REST 2.0，OAuth access_token）";
-        OcrProductInfoText.Text =
-            $"接口：{def.Id}\n" +
-            endpointLine + "\n" +
-            $"用途：{def.Purpose}\n" +
-            $"语言：{def.Languages}\n" +
-            $"坐标：{coord}\n" +
-            $"权限：{def.PermissionRequirement}\n" +
-            $"计费：免费额度、共享规则与计费以服务商账号实际为准（不假定各产品独享额度），详细计费见「计费说明」\n" +
-            $"文档核验日期：{def.VerifiedDate}（参数/配额/计费可能调整，请以官方文档和账号控制台为准）" +
-            (string.IsNullOrEmpty(def.AvailabilityNote) ? "" : $"\n提示：{def.AvailabilityNote}");
+        string lang = (def.Languages ?? "").Split('；')[0].Split(';')[0];
+        if (lang.Length > 34) lang = lang[..34] + "…";
+        string coord = def.SupportsCoordinates ? "含位置坐标（仅输出纯文本）" : "仅输出纯文本";
+        OcrProductInfoText.Text = $"{OcrProfileCatalog.ProviderDisplayName(def.Provider)} · {def.DisplayName}\n{lang}｜{coord}";
         UpdateOcrLastTestStatus();
     }
 
@@ -549,7 +570,7 @@ draft.OcrProvider = provider;
         if (def == null)
         {
             OcrLastTestText.Text = "最近测试状态：未测试";
-            OcrLastTestText.Foreground = System.Windows.Media.Brushes.Gray;
+            ThemeManager.SetForeground(OcrLastTestText, "TextMuted");
             return;
         }
 
@@ -561,7 +582,7 @@ draft.OcrProvider = provider;
             OcrLastTestText.Text = def.Provider == "Local"
                 ? "最近测试状态：未测试（验证/测试仅在需要时加载组件，不影响保存）"
                 : "最近测试状态：未测试（切换接口或修改凭据后需重新测试）";
-            OcrLastTestText.Foreground = System.Windows.Media.Brushes.Gray;
+            ThemeManager.SetForeground(OcrLastTestText, "TextMuted");
             return;
         }
 
@@ -569,9 +590,7 @@ draft.OcrProvider = provider;
         string result = status.Passed ? "通过" : "未通过";
         string msg = string.IsNullOrWhiteSpace(status.Message) ? "" : $"：{status.Message}";
         OcrLastTestText.Text = $"最近测试状态：{result}（{time}）{msg}";
-        OcrLastTestText.Foreground = status.Passed
-            ? System.Windows.Media.Brushes.SeaGreen
-            : System.Windows.Media.Brushes.Crimson;
+        ThemeManager.SetForeground(OcrLastTestText, status.Passed ? "Success" : "Danger");
     }
 
     private void OcrBillingBtn_Click(object sender, RoutedEventArgs e)
@@ -676,7 +695,7 @@ draft.OcrProvider = provider;
         if (statusText != null)
         {
             OcrActionStatus.Text = statusText;
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.Gray;
+            ThemeManager.SetForeground(OcrActionStatus, "TextMuted");
         }
     }
 
@@ -686,7 +705,7 @@ draft.OcrProvider = provider;
         if (OcrProductCb.SelectedItem is not OcrEndpointDefinition def)
         {
             OcrActionStatus.Text = "请先选择 OCR 产品接口";
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.Crimson;
+            ThemeManager.SetForeground(OcrActionStatus, "Danger");
             return;
         }
         var provider = CreateUiOcrProvider(def);
@@ -699,12 +718,12 @@ draft.OcrProvider = provider;
             // 只验证凭据/组件有效性，不执行识别、不写入接口测试状态
             string msg = await provider.ValidateCredentialsAsync(CancellationToken.None);
             OcrActionStatus.Text = (local ? "✓ 组件校验通过：" : "✓ 凭据验证通过：") + msg;
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.SeaGreen;
+            ThemeManager.SetForeground(OcrActionStatus, "Success");
         }
         catch (Exception ex)
         {
             OcrActionStatus.Text = (local ? "✗ 组件校验失败：" : "✗ 凭据验证失败：") + ex.Message;
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.Crimson;
+            ThemeManager.SetForeground(OcrActionStatus, "Danger");
         }
         finally
         {
@@ -719,7 +738,7 @@ draft.OcrProvider = provider;
         if (OcrProductCb.SelectedItem is not OcrEndpointDefinition def)
         {
             OcrActionStatus.Text = "请先选择 OCR 产品接口";
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.Crimson;
+            ThemeManager.SetForeground(OcrActionStatus, "Danger");
             return;
         }
 
@@ -744,13 +763,13 @@ draft.OcrProvider = provider;
             string msg = await provider.TestProfileAsync(OcrTestSample.Png, CancellationToken.None);
             OcrTestStatusStore.MarkPassed(key, msg);
             OcrActionStatus.Text = "✓ " + msg;
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.SeaGreen;
+            ThemeManager.SetForeground(OcrActionStatus, "Success");
         }
         catch (Exception ex)
         {
             OcrTestStatusStore.MarkFailed(key, ex.Message);
             OcrActionStatus.Text = (local ? "✗ 本地组件测试失败：" : "✗ 接口测试失败：") + ex.Message;
-            OcrActionStatus.Foreground = System.Windows.Media.Brushes.Crimson;
+            ThemeManager.SetForeground(OcrActionStatus, "Danger");
         }
         finally
         {
@@ -854,17 +873,17 @@ draft.OcrProvider = provider;
     private async Task RunTestAsync(TextBlock status, Func<Task<string>> test)
     {
         status.Text = "测试中…";
-        status.Foreground = System.Windows.Media.Brushes.Gray;
+        ThemeManager.SetForeground(status, "TextMuted");
         try
         {
             var result = await test();
             status.Text = "✓ " + result;
-            status.Foreground = System.Windows.Media.Brushes.SeaGreen;
+            ThemeManager.SetForeground(status, "Success");
         }
         catch (Exception ex)
         {
             status.Text = "✗ " + ex.Message;
-            status.Foreground = System.Windows.Media.Brushes.Crimson;
+            ThemeManager.SetForeground(status, "Danger");
         }
     }
 
@@ -923,6 +942,7 @@ draft.OcrProvider = provider;
             MessageBox.Show(error, "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        _themeSaved = true;
         if (_pendingClearHistory)
         {
             _pendingClearHistory = false;
@@ -997,5 +1017,6 @@ draft.OcrProvider = provider;
         // 只重置界面草稿，不直接修改运行中的配置；点击保存后才生效
         ApplyConfigToUi(ConfigService.CreateDefault());
         IncludeKeysCb.IsChecked = false;
+        ThemeManager.Apply(ThemeManager.FollowSystem);
     }
 }

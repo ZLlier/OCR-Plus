@@ -4,7 +4,8 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" Title="OCR+ 翻译"
         Width="400" MaxHeight="600">
-    <Border x:Name="RootBorder" Background="#FFFFFF" CornerRadius="12" BorderBrush="#E4E7EC" BorderThickness="1">
+    <Border x:Name="RootBorder" Background="{DynamicResource PanelBg}" CornerRadius="12"
+            BorderBrush="{DynamicResource Border}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -14,51 +15,51 @@
             </Grid.RowDefinitions>
 
             <!-- 头部：标题 + 方向徽章 + 状态 + 关闭 -->
-            <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#EEF1F5" BorderThickness="0,0,0,1"
+            <Border Grid.Row="0" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource BorderSoft}" BorderThickness="0,0,0,1"
                     CornerRadius="12,12,0,0" Padding="14,8">
                 <DockPanel MouseLeftButtonDown="Header_MouseDown" Background="Transparent">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <TextBlock x:Name="StatusText" Foreground="#9AA3B0" FontSize="11" VerticalAlignment="Center"
+                        <TextBlock x:Name="StatusText" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center"
                                    Margin="0,0,10,0"/>
                         <Button Style="{StaticResource FlatIconButton}" Content="✕" Click="Close_Click" ToolTip="关闭"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="翻译" FontWeight="SemiBold" FontSize="13.5" Foreground="#1F2937"
+                        <TextBlock Text="翻译" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextPrimary}"
                                    VerticalAlignment="Center"/>
-                        <Border x:Name="DirectionChip" Background="#F1F5F9" CornerRadius="9" Padding="8,2"
+                        <Border x:Name="DirectionChip" Background="{DynamicResource AccentSoft}" CornerRadius="9" Padding="8,2"
                                 Margin="10,0,0,0" VerticalAlignment="Center" Cursor="Hand"
                                 MouseLeftButtonDown="DirectionChip_MouseDown"
                                 ToolTip="点击选择翻译方向">
-                            <TextBlock x:Name="DirectionText" FontSize="11" Foreground="#475569"/>
+                            <TextBlock x:Name="DirectionText" FontSize="11" Foreground="{DynamicResource Accent}"/>
                         </Border>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
             <!-- 原文预览：显示总字数；超过 100 字可展开/收起，折叠只影响预览 -->
-            <Border Grid.Row="1" Margin="14,12,14,0" Background="#F9FAFB" BorderBrush="#E4E7EC" BorderThickness="1"
+            <Border Grid.Row="1" Margin="14,12,14,0" Background="{DynamicResource PanelBg2}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                     CornerRadius="8" Padding="10">
                 <StackPanel>
                     <Grid Margin="0,0,0,4">
-                        <TextBlock x:Name="SrcHeaderText" FontSize="11" Foreground="#9AA3B0"
+                        <TextBlock x:Name="SrcHeaderText" FontSize="11" Foreground="{DynamicResource TextMuted}"
                                    VerticalAlignment="Center"/>
                         <Button x:Name="ToggleSrcBtn" Content="展开" Style="{StaticResource FlatButton}"
-                                Background="#EEF1F5" Padding="8,2" FontSize="11" HorizontalAlignment="Right"
+                                Padding="8,2" FontSize="11" HorizontalAlignment="Right"
                                 Visibility="Collapsed" Click="ToggleSrc_Click" ToolTip="展开/收起原文预览（不影响全文复制与翻译）"/>
                     </Grid>
-                    <TextBlock x:Name="SrcOriginText" FontSize="11" Foreground="#9AA3B0" TextWrapping="Wrap"
+                    <TextBlock x:Name="SrcOriginText" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
                                Margin="0,0,0,4" Visibility="Collapsed"/>
                     <ScrollViewer x:Name="SrcScroll" VerticalScrollBarVisibility="Auto" MaxHeight="160">
-                        <TextBlock x:Name="SrcText" TextWrapping="Wrap" Foreground="#6B7280" FontSize="12.5"/>
+                        <TextBlock x:Name="SrcText" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="12.5"/>
                     </ScrollViewer>
                 </StackPanel>
             </Border>
 
             <!-- 译文（有界滚动） -->
-            <Border Grid.Row="2" Margin="14,12,14,0" Background="#FFFFFF" BorderBrush="#E4E7EC" BorderThickness="1"
+            <Border Grid.Row="2" Margin="14,12,14,0" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                     CornerRadius="8" Padding="10">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="300">
-                    <TextBlock x:Name="DstText" TextWrapping="Wrap" FontSize="15" Foreground="#111827"/>
+                    <TextBlock x:Name="DstText" TextWrapping="Wrap" FontSize="15" Foreground="{DynamicResource TextPrimary}"/>
                 </ScrollViewer>
             </Border>
 

@@ -90,6 +90,7 @@ public static class ConfigTransfer
         public bool ShowProgressHint { get; set; }
         public bool EnableHistory { get; set; }
         public bool ConfirmLocalOcrTranslation { get; set; } = true;
+        public string Theme { get; set; } = "System";
         public bool AutoStart { get; set; }
     }
 
@@ -106,6 +107,7 @@ public static class ConfigTransfer
         public bool ShowProgressHint { get; set; }
         public bool EnableHistory { get; set; }
         public bool ConfirmLocalOcrTranslation { get; set; } = true;
+        public string Theme { get; set; } = "System";
         public bool AutoStart { get; set; }
     }
 
@@ -351,6 +353,7 @@ public static class ConfigTransfer
         result.ShowProgressHint = imp.ShowProgressHint;
         result.EnableHistory = imp.EnableHistory;
         result.ConfirmLocalOcrTranslation = imp.ConfirmLocalOcrTranslation;
+        result.Theme = ThemeManager.Normalize(imp.Theme);
         result.AutoStart = imp.AutoStart;
         result.FirstRunDone = l.FirstRunDone;
 
@@ -411,6 +414,7 @@ public static class ConfigTransfer
         sb.AppendLine($"显示识别进度提示：{OnOff(t.ShowProgressHint)}");
         sb.AppendLine($"保存 OCR 历史记录：{OnOff(t.EnableHistory)}（历史数据不进入配置包）");
         sb.AppendLine($"本地 OCR 结果翻译前确认：{OnOff(t.ConfirmLocalOcrTranslation)}");
+        sb.AppendLine($"界面主题：{ThemeManager.DisplayName(t.Theme)}");
         sb.AppendLine($"密钥处理：{(includesCredentials ? "将替换为导入文件中的 API 凭据" : "保留本机现有 API 凭据")}");
         foreach (var n in notices)
             sb.AppendLine("注意：" + n);
@@ -558,6 +562,7 @@ public static class ConfigTransfer
         ShowProgressHint = c.ShowProgressHint,
         EnableHistory = c.EnableHistory,
         ConfirmLocalOcrTranslation = c.ConfirmLocalOcrTranslation,
+        Theme = ThemeManager.Normalize(c.Theme),
         AutoStart = c.AutoStart,
     };
 
@@ -591,6 +596,7 @@ public static class ConfigTransfer
         ShowProgressHint = c.ShowProgressHint,
         EnableHistory = c.EnableHistory,
         ConfirmLocalOcrTranslation = c.ConfirmLocalOcrTranslation,
+        Theme = ThemeManager.Normalize(c.Theme),
         AutoStart = c.AutoStart,
     };
 
@@ -607,6 +613,7 @@ public static class ConfigTransfer
         ShowProgressHint = p.ShowProgressHint,
         EnableHistory = p.EnableHistory,
         ConfirmLocalOcrTranslation = p.ConfirmLocalOcrTranslation,
+        Theme = ThemeManager.Normalize(p.Theme),
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };
@@ -624,6 +631,7 @@ public static class ConfigTransfer
         ShowProgressHint = p.ShowProgressHint,
         EnableHistory = p.EnableHistory,
         ConfirmLocalOcrTranslation = p.ConfirmLocalOcrTranslation,
+        Theme = ThemeManager.Normalize(p.Theme),
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };

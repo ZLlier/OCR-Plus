@@ -36,6 +36,9 @@ public class AppConfig
     /// <summary>本地 OCR 结果翻译前是否弹窗确认目标服务商（默认开启；关闭后直接发送原文到所选翻译服务商）。</summary>
     public bool ConfirmLocalOcrTranslation { get; set; } = true;
 
+    /// <summary>界面外观主题（v1.6.2）：System=跟随系统（默认）、Light=浅色、Dark=深色。</summary>
+    public string Theme { get; set; } = "System";
+
     /// <summary>首次运行标记：仅保存在本地内部配置中，不进入导出配置文件。</summary>
     public bool FirstRunDone { get; set; }
 
@@ -78,6 +81,7 @@ public class AppConfig
         AutoStart = AutoStart,
         EnableHistory = EnableHistory,
         ConfirmLocalOcrTranslation = ConfirmLocalOcrTranslation,
+        Theme = Theme,
         FirstRunDone = FirstRunDone,
     };
 }

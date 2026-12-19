@@ -83,6 +83,7 @@ public sealed class AppController : IDisposable
         }
 
         Config = resolved;
+        ThemeManager.Apply(Config.Theme);
         History.Enabled = Config.EnableHistory;
         History.Reload();
         InitializeRuntime();
@@ -190,6 +191,7 @@ public sealed class AppController : IDisposable
 
         bool credentialsChanged = CredentialsChanged(old, draft);
         Config = draft;
+        ThemeManager.Apply(Config.Theme);
         History.Enabled = Config.EnableHistory; // 关闭后立即停止后续写入
         AutoStartService.Apply(Config.AutoStart);
         if (credentialsChanged) ProviderFactory.ResetCache();

@@ -4,8 +4,8 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" Title="OCR+ 识别结果"
         Width="460" MaxHeight="620">
-    <Border x:Name="RootBorder" Background="#FFFFFF" CornerRadius="12"
-            BorderBrush="#E4E7EC" BorderThickness="1">
+    <Border x:Name="RootBorder" Background="{DynamicResource PanelBg}" CornerRadius="12"
+            BorderBrush="{DynamicResource Border}" BorderThickness="1">
         <Grid x:Name="ContentGrid">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -15,7 +15,7 @@
             </Grid.RowDefinitions>
 
             <!-- 头部：标题 + 置顶 + 关闭 -->
-            <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#EEF1F5" BorderThickness="0,0,0,1"
+            <Border Grid.Row="0" Background="{DynamicResource HeaderBg}" BorderBrush="{DynamicResource BorderSoft}" BorderThickness="0,0,0,1"
                     CornerRadius="12,12,0,0" Padding="14,8">
                 <DockPanel MouseLeftButtonDown="Header_MouseDown" Background="Transparent">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -23,7 +23,7 @@
                                       IsChecked="True" ToolTip="置顶/取消置顶" Checked="Pin_Changed" Unchecked="Pin_Changed"/>
                         <Button Style="{StaticResource FlatIconButton}" Content="✕" Click="Close_Click" ToolTip="关闭"/>
                     </StackPanel>
-                    <TextBlock Text="OCR+ 识别结果" FontWeight="SemiBold" FontSize="13.5" Foreground="#1F2937"
+                    <TextBlock Text="OCR+ 识别结果" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextPrimary}"
                                VerticalAlignment="Center"/>
                 </DockPanel>
             </Border>
@@ -31,28 +31,28 @@
             <!-- 原文 / 合并换行 / 撤销合并 -->
             <Border x:Name="ToolbarBorder" Grid.Row="1" Margin="14,10,14,0">
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="OriginalBtn" Style="{StaticResource FlatButton}" Background="#F1F5F9"
+                    <Button x:Name="OriginalBtn" Style="{StaticResource FlatButton}"
                             Padding="10,4" Height="26" FontSize="12" Content="原文" Click="Original_Click"
                             ToolTip="只读预览初始识别原文；再次点击返回编辑"/>
-                    <Button x:Name="MergeBtn" Style="{StaticResource FlatButton}" Background="#F1F5F9"
+                    <Button x:Name="MergeBtn" Style="{StaticResource FlatButton}"
                             Padding="10,4" Height="26" FontSize="12" Content="合并换行" Margin="8,0,0,0"
                             Click="Merge_Click" ToolTip="合并中文行内断行及英文单词断行，保留空行/列表/标题边界"/>
-                    <Button x:Name="UndoBtn" Style="{StaticResource FlatButton}" Background="#F1F5F9"
+                    <Button x:Name="UndoBtn" Style="{StaticResource FlatButton}"
                             Padding="10,4" Height="26" FontSize="12" Content="撤销合并" Margin="8,0,0,0"
                             IsEnabled="False" Click="Undo_Click" ToolTip="按编辑顺序撤销（含合并操作）"/>
                 </StackPanel>
             </Border>
 
-            <!-- 识别文本（白底卡片，* 行占剩余空间，有界滚动，可编辑修正） -->
-            <Border Grid.Row="2" Margin="14,8,14,0" Background="#F9FAFB" BorderBrush="#E4E7EC" BorderThickness="1"
+            <!-- 识别文本（卡片，* 行占剩余空间，有界滚动，可编辑修正） -->
+            <Border Grid.Row="2" Margin="14,8,14,0" Background="{DynamicResource PanelBg2}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                     CornerRadius="8" Padding="10">
                 <TextBox x:Name="ResultBox" TextWrapping="Wrap" AcceptsReturn="True" IsUndoEnabled="False"
-                         Background="Transparent" BorderThickness="0" FontSize="14" Foreground="#1F2937"
-                         MinHeight="56" MaxHeight="360" VerticalScrollBarVisibility="Auto"
-                         SelectionBrush="#B3C7F5"/>
+                         Background="Transparent" BorderThickness="0" FontSize="14" Foreground="{DynamicResource TextPrimary}"
+                         CaretBrush="{DynamicResource TextPrimary}" SelectionBrush="{DynamicResource Accent}"
+                         MinHeight="56" MaxHeight="360" VerticalScrollBarVisibility="Auto"/>
             </Border>
 
-            <!-- 底部：服务商/耗时/字数 + 操作按钮（Auto 行，永远可见） -->
+            <!-- 底部：耗时/字数 + 操作按钮（Auto 行，永远可见） -->
             <Border x:Name="FooterBorder" Grid.Row="3" Padding="14,9">
                 <Grid x:Name="FooterGrid">
                     <Grid.ColumnDefinitions>
@@ -60,8 +60,8 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <TextBlock x:Name="MetaText" Foreground="#9AA3B0" FontSize="11" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="FallbackText" Foreground="#B45309" FontSize="11" TextWrapping="Wrap"
+                        <TextBlock x:Name="MetaText" Foreground="{DynamicResource TextMuted}" FontSize="11" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="FallbackText" Foreground="{DynamicResource Warning}" FontSize="11" TextWrapping="Wrap"
                                    Margin="0,2,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

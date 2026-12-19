@@ -12,7 +12,8 @@
     <AssemblyName>OCRPlus</AssemblyName>
     <Product>OCR+</Product>
     <AssemblyTitle>OCR+</AssemblyTitle>
-    <Version>1.6.1</Version>
+    <ApplicationIcon>Assets\OCRPlus.ico</ApplicationIcon>
+    <Version>1.6.2</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>

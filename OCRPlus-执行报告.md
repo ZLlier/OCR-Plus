@@ -742,3 +742,104 @@ dotnet test OCRPlus.sln -c Release
 1. **源码回退**：`git checkout 3254bc5 -- .`（或 `git revert` 本次提交）恢复到 v1.6.0 F5b；可删除 `src/OCRPlus/Services/OfflineOcrInstaller.cs`；`LocalOcrEngine.cs` 运行库预加载改回从组件目录加载；`SettingsWindow` 移除本地组件安装/卸载按钮与翻译确认复选框；`README.md`/`docs/offline-ocr-install.md` 回退对应说明。
 2. **发布包/组件回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v161`、`OCR_run_v161_nocomp` 可在确认后删除；离线组件格式未变（仍 1.0.0），可与 v1.6.0 exe 互用（minAppVersion=1.6.0）。
 3. **配置与密钥**：未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion = 2`，仅新增可选 `ConfirmLocalOcrTranslation`（默认 true）；回退到 v1.6.0 会忽略该字段并恢复“每次确认”行为；`local.ppocrv6` 回退到 v1.5.0 及更早版本的兼容注意事项同第八章。
+
+## 十、v1.6.2（界面精简 + 浅色/深色主题 + 内置使用说明 + 新图标）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.6.1（commit `4cb7d2f`）
+- 目标：按用户要求完成界面美术优化：① 设置页精简（方案 A：单页精简 + 内置帮助窗口收纳长说明）；② 设置页与结果/翻译/历史/进度工作窗体统一参考主流风格的圆角卡片化美术，并同时支持浅色与深色主题；③ 增加主题设置项并随配置保存/导出；④ 软件图标采用用户选定的方案 A（蓝色渐变圆角方块 + 白色扫描框角 + 三条白色文字行 + 琥珀色圆点）。
+- 交付结论：代码、文档、自动化测试、隔离构建、UI 冒烟与浅/深色实机截图核验已完成；未执行正式发布，`publish/` 仍为 v1.2.9 未动。
+
+### 1. 交付条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 设置页精简（方案 A） | 设置页改为单页卡片布局；原内嵌长说明与更新日志移除，收进新的内置「使用说明」窗口；保留控件、简短副标题、动态状态与风险提示（测试状态、保存门禁、备用接口提示、跨服务商确认、本地组件状态与安装结果） |
+| 内置使用说明 | 新增 `HelpWindow` + `HelpContent`：12 个章节（快速上手、OCR 产品与计费、场景与备用接口、本地离线 OCR、翻译与本地 OCR 翻译确认、热键、OCR 历史记录、常规选项、外观主题、配置与数据、隐私与诊断日志、更新日志），离线可用；设置页右上「? 使用说明」、各卡片「?」、「查看更新日志」直达对应章节；底部提供 GitHub README 链接 |
+| 主题设置与双主题 | 设置页「常规」卡片顶部新增「外观」下拉：跟随系统 / 浅色 / 深色（默认跟随系统）；新增 `ThemeManager` 调色板与动态资源，设置页/使用说明/结果窗/翻译窗/历史窗/进度窗统一跟随；切换即时预览，保存后保持，取消/关闭恢复原主题；配置新增可选 `Theme` 并随导出/导入/摘要同步 |
+| 美术与窗口框架 | `App.xaml` 统一按钮（普通/主按钮/图标/链接/问号/置顶）、输入框、下拉框、复选框、列表、卡片、提示气泡等浅/深双主题样式；设置/帮助/历史窗改用自定义无边框圆角窗口框架与标题栏（拖拽/关闭/投影），保证深色主题下标题栏也同步变深 |
+| 软件图标 A | `IconFactory` 用 GDI+ 重绘方案 A 图标（256 视图坐标）；新增多尺寸 `src/OCRPlus/Assets/OCRPlus.ico`（16–256）配置为 `ApplicationIcon`；托盘图标同样按方案 A 绘制 |
+| 未纳入 | 正式发布/GitHub Release 资产上传（仍需用户测试确认后按流程执行）；离线组件格式不变（1.0.0）；未引入任何新第三方依赖 |
+
+### 2. 变更清单与行为说明
+
+新增：
+
+- `src/OCRPlus/Services/ThemeManager.cs`：
+  - 主题常量 `FollowSystem="System"` / `Light` / `Dark`；`Normalize`、`DisplayName`、`IsDark`、`ThemeChanged`；`IsSystemDark()` 读取 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme`。
+  - `Apply(themeSetting)`：解析主题（跟随系统时读注册表）→ 将 24 个颜色键（AppBg/PanelBg/PanelBg2/HeaderBg/Border/BorderSoft/TextPrimary/TextSecondary/TextMuted/Accent/AccentHover/AccentSoft/ButtonBg/ButtonHover/ButtonBorder/InputBg/InputBorder/ChipBg/ChipText/Success/Danger/Warning/SelectionBg）写入 `Application.Current.Resources`；跟随系统时启动 3 秒 `DispatcherTimer` 检测系统切换；调用 `ApplyWindowChromeAll`；触发 `ThemeChanged`。
+  - `ApplyWindowChrome(Window)` 尝试 DWM `DWMWA_USE_IMMERSIVE_DARK_MODE`（属性 20/19，用于标准标题栏窗口）；`ApplyWindowChromeAll` 仅在 UI 线程且窗口已加载时调用（避免测试跨线程访问）。
+  - `SetForeground` 通过资源引用设置文本/控件/边框颜色，替换原先硬编码 `Brushes.*` 状态色。
+  - 浅色调色板主色 `#2F6BFF`、背景 `#F7F9FC`；深色调色板主色 `#5B9CFF`、背景 `#0F172A`、面板 `#162033`。
+- `src/OCRPlus/Services/HelpContent.cs`：`HelpSection(Key, Title, Body)`、`Sections` 12 章、`Get(key)` 找不到时回落快速上手、`Changelog` 含 v1.6.2～v1.0.0 全部条目。
+- `src/OCRPlus/Windows/HelpWindow.xaml(.cs)`：780×620 无边框圆角窗口（投影、标题栏拖拽/关闭、跟随主题）；左侧 `SectionList` 章节导航、右侧 `TitleText`/`ContentText` 可滚动正文；`SelectSection(key)` 供设置页按 Tag 定位章节；底部 GitHub 文档链接与关闭按钮。
+- `src/OCRPlus/Assets/OCRPlus.ico`：方案 A 多尺寸图标（16–256，46,142 字节）。
+- 测试：`tests/OCRPlus.Tests/HelpWindowTests.cs`（章节完整性/Changelog/HelpWindow 默认与切换章节）；`tests/OCRPlus.Tests/ThemeAndIconTests.cs`（默认主题、Clone、DisplayName/Normalize、导出/导入深色与摘要、旧 JSON 缺 Theme 默认跟随系统、非法主题规范化、STA 测试下浅/深调色板资源与图标非空）。
+
+修改：
+
+- `src/OCRPlus/OCRPlus.csproj`：`Version` 1.6.1 → 1.6.2；新增 `<ApplicationIcon>Assets\OCRPlus.ico</ApplicationIcon>`。
+- `src/OCRPlus/App.xaml`：重写为浅/深双主题动态资源（默认浅色键值）；定义统一控件样式（FlatButton/PrimaryButton/FlatIconButton/LinkButton/HelpDotButton/PinToggleButton/CardBorder/TextBox/PasswordBox/ComboBox/ComboBoxItem/CheckBox/ListBox/ListBoxItem/ToolTip 及标题栏按钮）；修复 ListBoxItem 自定义模板的 `ContentPresenter` 绑定（支持 `ContentTemplate` 与 `DisplayMemberPath`）。
+- `src/OCRPlus/Services/AppConfig.cs`：新增 `Theme`（默认 `System`），`Clone` 同步。
+- `src/OCRPlus/Services/ConfigTransfer.cs`：`PortableSettings`/`PortableConfig` 新增 `Theme`（默认 `System`），导入/导出/旧格式转换/`PrepareApply` 规范化；导入摘要新增“界面主题：跟随系统/浅色/深色”。
+- `src/OCRPlus/AppController.cs`：启动加载配置后与保存设置应用草稿后立即 `ThemeManager.Apply(Config.Theme)`，使主题即时生效。
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：
+  - 窗口改为自定义无边框圆角 640×790（含投影/标题栏拖拽/关闭；按 `SystemParameters.WorkArea` 自动收缩，避免小屏超出），标题栏显示 `OCR+ 设置 v1.6.2` 与「? 使用说明」「✕」。
+  - 内容改为卡片分区（OCR 识别、翻译、热键、常规、数据与关于）；移除旧 `ChangelogText` 与长说明文本块；保留所有既有控件 `x:Name`、事件和保存门禁逻辑；产品卡显示紧凑摘要与「详情 ›」「计费说明」「产品文档」；各卡片「?」按钮 Tag 指向帮助章节。
+  - 「常规」卡片顶部新增「外观」行（`ThemeCb` + `?`）；选择变化即时预览主题；保存时写入草稿；取消/关闭时恢复已保存主题；重置默认预览跟随系统。
+  - 状态文字颜色改用 `ThemeManager.SetForeground`；本地 OCR 面板复用 v1.6.1 的下载/安装/卸载/验证/测试按钮与逻辑并精简显示（目录/状态/动态结果）。
+- `src/OCRPlus/Windows/ResultWindow.xaml`、`TranslateWindow.xaml`、`OcrProgressWindow.xaml`：硬编码颜色改为 `DynamicResource` 主题键，保留全部控件名与事件；结果/翻译窗体按 mockup 统一圆角、按钮层级与深/浅配色；`OcrProgressWindow` 保留 `ButtonPanel`。
+- `src/OCRPlus/Windows/HistoryWindow.xaml(.cs)`：改为 `DynamicResource` 主题配色 + 自定义无边框圆角 590×670 窗口（标题栏拖拽/关闭）；列表模板、搜索框、按钮、文字颜色跟随主题。
+- `src/OCRPlus/Services/IconFactory.cs`：重写为方案 A 绘制逻辑（`DrawIconBitmap(int size)` 使用 GDI+ 绘制渐变圆角方块、高光、白色扫描框四角、三条白色圆角文字行、琥珀色圆点），托盘图标由 128px 图缩放 32px 生成 `HICON`。
+- `README.md`：新增「界面外观与内置说明（v1.6.2）」章节、升级说明 v1.6.2、目录结构补充 ThemeManager/HelpContent/HelpWindow/Assets/IconFactory 注释、首屏功能列表补充主题与内置说明。
+- 测试数量：370 → 373（新增 HelpWindowTests 1 项、ThemeAndIconTests 2 项）。
+
+#### 2.1 行为说明
+
+1. **设置页与帮助**：设置页不再内嵌更新日志；右上「? 使用说明」打开帮助窗口默认显示快速上手；各卡片「?」直接跳到对应章节（如外观 → 外观主题、本地 OCR 进度 → 本地离线 OCR）；数据与关于区的「查看更新日志」跳到帮助窗口更新日志（含 v1.6.2 条目）；帮助窗口完全离线。
+2. **主题切换**：默认「跟随系统」读取 Windows 应用主题并在运行中每 3 秒检查切换；手动选浅色/深色会立即预览整个设置页与已打开的工作窗口；点击「取消」或右上「✕」关闭设置页会恢复原主题，点击「保存并应用」才写入配置；配置导出/导入包含 `Theme`，旧配置/旧导出缺失该字段默认跟随系统，非法值按跟随系统处理。
+3. **窗口框架**：由于本机 Windows 10 19045 上 DWM 深色标题栏属性返回成功但标准标题栏未变色，设置/帮助/历史窗改为自定义无边框圆角标题栏（拖拽、关闭、投影），标题栏颜色随主题变化；结果/翻译/进度窗原本就是自绘无边框窗，仅替换主题资源。
+4. **历史窗尺寸**：历史窗外框由原来的 560×620 可调整大小改为固定 590×670 无边框圆角（自定义框架下未实现拖拽缩放）；搜索/复制/单条删除/清空逻辑与控件名保持不变。
+5. **图标**：exe 资源图标与托盘图标都使用方案 A；窗口左上角标题栏仍为文字标题（不显示小图标）。
+6. **离线与翻译流程**：v1.6.1 的本地组件下载/安装/卸载/验证/测试与翻译确认开关逻辑未改，仅所在设置页样式与文案精简；本次 UI 冒烟已重新覆盖安装/卸载/验证/测试/翻译确认关闭后直开翻译窗的完整流程。
+
+### 3. 遇到的问题与处理（含过程问题）
+
+1. **DWM 深色标题栏在 Win10 19045 不生效**：测试 `DwmSetWindowAttribute(20)` 返回 `0`（成功）但标准 WPF 标题栏仍为白色，属性 19 返回失败。处理：设置/帮助/历史窗改为自定义无边框圆角窗口框架（`WindowStyle=None AllowsTransparency=True` + 自绘标题栏/拖拽/关闭/投影），视觉核验深色标题栏正常；代价是这几个窗口需要自绘标题栏且历史窗不再支持调整大小（如不可接受可恢复标准标题栏并接受 Win10 深色标题栏不变或增加自定义缩放手柄）。
+2. **帮助窗口左侧章节显示对象名而非标题（UI 冒烟发现）**：自定义 `ListBoxItem` 模板的 `ContentPresenter` 未显式绑定 `ContentTemplate`，导致 `DisplayMemberPath` 在模板下未生效，UIA 读到 `HelpSection { ... }` 全文。处理：HelpWindow 增加显式 `ItemTemplate`（TextBlock 绑定 Title）与 `ItemContainerStyle` 设置 `AutomationProperties.Name`；同时 App.xaml 的 ListBoxItem 模板 `ContentPresenter` 显式模板绑定 `Content/ContentTemplate/ContentStringFormat`，避免其它列表复用踩坑。
+3. **ThemeAndIconTests 跨线程访问失败**：xUnit 顺序执行但每个 STA 测试新建独立线程，`Application.Current` 由先前线程创建；`ThemeManager.Apply` 内访问 `Application.Current.Windows` 抛出“调用线程无法访问此对象”。处理：`ApplyWindowChromeAll` 先检查 `app.Dispatcher.CheckAccess()` 再访问 `Windows`（应用内始终 UI 线程调用，不影响功能）。
+4. **全量测试偶发剪贴板用例失败**：其中一次全量运行 `ClipboardServiceTests.GetImagePng_WhenClipboardHasOnlyText_ReturnsNull` 失败，单独运行与随后全量重跑均通过（373/373），判断为本机剪贴板被其他程序短暂占用导致的既有测试环境偶发失败；未修改该测试，如实记录。
+5. **当前窗口高度适配**：设置页在 1080p/125% 下 790 逻辑高度可完整显示，但 768p 屏幕会超出；已按 `SystemParameters.WorkArea` 自动限制高度/宽度，最小 560×520，内容可滚动。
+
+### 4. 验证
+
+- 环境：Windows 10 专业版 10.0.19045 x64；i7-8550U 4C/8T；15.9 GiB；.NET SDK 8.0.424；无真实云端 Key。
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 2 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2；无新增警告）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 373 / 失败 0 / 跳过 0**（v1.6.1 的 370 → +3；环境变量门控的 60 样本真实模型回归本轮未重跑，UI 冒烟已实际加载本地组件完成识别与测试）。
+- 隔离发布：`D:\Mine\Code\Zcode\OCR_run_v162\OCRPlus.exe`（单文件自包含，**79,356,632 字节**，SHA-256 `de6002e96b66313222c9e6f387d25084515316a5ee20bfc8af717bff8b80379f`）；目录含 `offline-ocr\` 组件与同版 `OCRPlus-offline-ocr-1.0.0.zip`（27,440,471 字节，SHA-256 未变 `186adc7d…00d41525`）。
+- UI 冒烟（隔离 v1.6.2，本地 HTTP 模拟组件下载 + 真实本地模型加载）：**47 PASS / 0 FAIL**——
+  - 设置窗口版本 v1.6.2；存在「外观」主题下拉且默认跟随系统、选项含跟随系统/浅色/深色；选择深色可预览；
+  - 点击「? 使用说明」打开帮助窗口，默认快速上手、12 个章节含本地离线 OCR/外观主题/更新日志、切到更新日志含 v1.6.2、可关闭；设置页已移除旧内嵌更新日志文本；
+  - 本地 OCR 面板：初始未安装、下载安装成功、状态 v1.0.0、按钮变化、验证组件通过、测试本地组件通过（识别返回 14 字）、运行中卸载确认与删除文件夹、再次下载安装成功、翻译确认默认开启并取消勾选、保存后解密配置 `local.ppocrv6` + `ConfirmLocalOcrTranslation=false` + `Theme=Dark`；
+  - 剪贴板中文样本本地 OCR 成功；结果窗点击「翻译」不再弹确认框并直接打开翻译窗；流程后进程存活、无 `crash.log`。
+- 无组件基础版冒烟（仅复制 exe + 配置，无 `offline-ocr\`）：**5 PASS / 0 FAIL**（正常启动、不弹首导、缺少组件返回本地错误、进程存活、无 crash.log）。
+- 单实例检查：**7 PASS / 0 FAIL**（已有配置常驻、不弹首导、第二实例被拦截并提示当前版本 v1.6.2、关闭提示后第二实例退出、第一实例存活、无 crash.log）。
+- 实机截图核验（物理坐标截屏，DPI 125%）：设置页浅色/深色（含「常规 → 外观」深色实拍）、帮助窗口深色/浅色、结果窗深色、翻译窗深色均正常渲染；方案 A 图标在 exe 与托盘已应用（图标候选对比图保存在临时目录）。
+- 说明：`publish/` 未触碰（仍 v1.2.9）；根目录 `OCRPlus-settings.json` 未读取/修改；测试用 HTTP 服务仅本机回环临时使用；测试后已移除隔离目录测试配置。
+
+### 5. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **跟随系统在运行中实际随 Windows 切换**：`ThemeManager` 读取注册表 + 3 秒定时器逻辑已实现，单测验证了 Apply 的浅/深调色板与资源键，UI 冒烟验证了下拉切换预览、保存持久化；未在运行中实际修改 Windows 系统浅/深设置观察自动跟随。
+2. **历史窗/进度窗的深色实拍**：历史窗与进度窗已改用同一套 `DynamicResource` 主题键，且既有单元测试构造窗口通过；本轮实机截图覆盖了设置、帮助、结果、翻译窗，未单独截取深色历史窗与深色进度窗的画面。
+3. **自定义标题栏拖拽**：设置/帮助/历史窗标题栏的拖拽 `DragMove()` 与关闭按钮已接线，UI 冒烟验证了关闭按钮；自动化未模拟鼠标拖拽移动窗口，需人工拖动确认手感。
+4. **小屏适配**：Width/Height 按 `SystemParameters.WorkArea` 收缩的逻辑已加入，但本机为 1080p/125%，未在 768p 小屏实机验证收缩后滚动与按钮可达性。
+5. **历史窗尺寸行为变化**：历史窗从原 560×620 可调整大小变为固定 590×670 无边框；若用户需要可调整大小需后续加缩放手柄。
+6. **真实 GitHub Release 下载**：仓库仍无 Release 资产，v1.6.2 沿用 v1.6.1 本地 HTTP 模拟验证下载/安装/校验/卸载；正式创建 Release 并上传 `OCRPlus-offline-ocr-1.0.0.zip` 后仍需真实地址点一次下载验收。
+7. **真实云端 OCR/翻译成功路径**：无真实凭据；冒烟中翻译窗显示“尚未配置百度翻译 APP ID/密钥”的错误状态（深色渲染正常），未验证真实翻译成功返回。
+8. **既有未验证项沿用**：物理断网验收、真实低内存、MSVC 许可正式复核、真实复杂截图质量、`%APPDATA%` 组件目录 UI 实测、取消下载 UI 实测等（见第七、八、九章）。
+
+### 6. 回退步骤
+
+1. **源码回退**：`git checkout 4cb7d2f -- .`（或 `git revert` 本次提交）恢复到 v1.6.1；同时删除新增文件 `src/OCRPlus/Services/ThemeManager.cs`、`src/OCRPlus/Services/HelpContent.cs`、`src/OCRPlus/Windows/HelpWindow.xaml(.cs)`、`src/OCRPlus/Assets/OCRPlus.ico`、`tests/OCRPlus.Tests/HelpWindowTests.cs`、`tests/OCRPlus.Tests/ThemeAndIconTests.cs`；`OCRPlus.csproj` 恢复版本 1.6.1 并移除 `ApplicationIcon`；`App.xaml`、设置/结果/翻译/历史/进度窗 XAML 与 IconFactory 回退到 v1.6.1；`README.md` 移除 v1.6.2 章节。
+2. **发布包/组件回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v162`、`OCR_run_v162_nocomp` 可在确认后删除；离线组件格式未变（仍 1.0.0，可与 v1.6.0/v1.6.1 exe 互用）。
+3. **配置与密钥**：未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion = 2`，仅新增可选 `Theme`（默认 `System`，非法值规范化）；回退到 v1.6.1 及更早版本时旧版本忽略未知 `Theme` 字段并恢复浅色界面；旧导出 JSON 缺少 `Theme` 时 v1.6.2 导入默认跟随系统。设置页旧版内嵌更新日志/长说明在回退后恢复显示，无数据丢失。

@@ -29,6 +29,7 @@ public partial class HistoryWindow : Window
         InitializeComponent();
         _history = history;
         Title = $"OCR+ 历史记录 v{AppInfo.Version}";
+        HeaderTitleText.Text = Title;
         Loaded += (_, _) => Refresh();
         Activated += (_, _) => Refresh();
     }
@@ -110,6 +111,13 @@ public partial class HistoryWindow : Window
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Header_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+        if (e.OriginalSource is System.Windows.Controls.Button) return;
+        try { DragMove(); } catch { }
+    }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {

@@ -1,0 +1,71 @@
+<Window x:Class="OCRPlus.Windows.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OCR+ 使用说明" Width="780" Height="620"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" AllowsTransparency="True"
+        ResizeMode="NoResize" Background="Transparent"
+        Foreground="{DynamicResource TextPrimary}" ShowInTaskbar="False">
+    <Border Margin="14" Background="{DynamicResource AppBg}" CornerRadius="12"
+            BorderBrush="{DynamicResource Border}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.22" Color="#0B1220"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="42"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="{DynamicResource HeaderBg}" CornerRadius="12,12,0,0"
+                    BorderBrush="{DynamicResource BorderSoft}" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="Header_MouseDown">
+                <DockPanel Margin="16,0,8,0" Background="Transparent">
+                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource FlatIconButton}"
+                            Click="Close_Click" ToolTip="关闭"/>
+                    <TextBlock Text="使用说明" FontWeight="SemiBold" FontSize="13.5"
+                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="0" Margin="12,10,12,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="168"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="{DynamicResource PanelBg2}" BorderBrush="{DynamicResource BorderSoft}"
+                            BorderThickness="0,0,1,0" CornerRadius="10,0,0,10" Padding="6">
+                        <ListBox x:Name="SectionList" SelectionChanged="SectionList_SelectionChanged">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextPrimary}"
+                                               VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="20,14">
+                        <StackPanel>
+                            <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock x:Name="ContentText" FontSize="12.5" LineHeight="21" Margin="0,10,0,0"
+                                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+            <DockPanel Grid.Row="2" Margin="16,8,16,10">
+                <Button DockPanel.Dock="Left" Content="在浏览器打开完整文档（GitHub）" Style="{StaticResource LinkButton}"
+                        Click="OpenOnline_Click"/>
+                <Button DockPanel.Dock="Right" Content="关闭" Style="{StaticResource PrimaryButton}" Height="30" Padding="18,3"
+                        Click="Close_Click"/>
+                <TextBlock Text="OCR+ 内置使用说明 · 离线可用" VerticalAlignment="Center" HorizontalAlignment="Center"
+                           FontSize="11" Foreground="{DynamicResource TextMuted}"/>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>
