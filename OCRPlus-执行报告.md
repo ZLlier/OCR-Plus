@@ -512,3 +512,68 @@ dotnet test OCRPlus.sln -c Release
 1. **源码回退**：`git checkout 15652a8 -- .`（或 `git revert` 本次提交）恢复到 v1.4.1；可删除新增 `src/OCRPlus/Services/HistoryService.cs`、`src/OCRPlus/Windows/HistoryWindow.xaml(.cs)`、`tests/OCRPlus.Tests/HistoryServiceTests.cs`；v1.2.9 基线备份仍在 `D:\Mine\Code\Zcode\OCR_baseline_v1.2.9\`。
 2. **发布包回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v150` 可在确认后删除。
 3. **配置与密钥**：本轮未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion=2`，仅新增可选 `EnableHistory`（默认关闭）；回退 v1.4.1 会忽略该字段，且不再读取或写入 `ocr_history.dat`；若已生成历史文件，回退不会自动删除，用户可按需手动删除该独立文件（历史数据不进入配置导出包或诊断日志）。
+
+---
+
+## 七、F5a 离线 OCR 技术验证（技术验证，无版本号）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.5.0 F4（commit `ac89353`；F4 隔离包待用户测试确认）
+- 目标：执行需求文档 **F5a 先验证识别质量和部署成本**；独立原型验证，不修改主程序依赖、版本号、`publish/`，不开展 F5b 集成
+- 交付结论：PaddleOCR PP-OCRv6 small ONNX + ONNX Runtime 1.32.0 CPU 方案在选定检测缩放配置（`Det.limit_type=max`、`Det.limit_side_len=960`）下达到进入 F5b 的全部可测条件；详细报告见 `docs/offline-ocr-evaluation.md`。
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 工作包 | F5a：优先验证 PaddleOCR 模型 + ONNX Runtime CPU 方案；若部署成本过高再比较 Windows 系统 OCR；记录候选引擎、模型版本、许可、分发条件和运行环境 |
+| 样本 | 按用户确认“你自己搞样本吧我不整”，由程序渲染 **60 张 1920×1080 合成截图**（中文/英文/中英混排/小字号/深色界面/多行文本各 10 张），无敏感信息；参考文本共 7789 字符；渲染器逐行断言无越界，本次执行者按组联系表人工检查无裁切/重叠/缺字；未由第三方人工校对 |
+| 方法 | 统一换行为 LF、逐行去行尾空白、保留大小写/标点/内部空格，换行计入参考字符；CER=总编辑距离/总参考字符数；1920×1080 预热 5 张后测 P50/P95；记录首次加载、峰值/空闲内存、组件体积、失败样本；未剔除困难样本 |
+| 未纳入 | F5b 本地 `LocalOcrProvider` 接入、可选组件打包、主程序改动与验收；Windows 系统 OCR 对比未触发（主方案已达标且部署成本可接受） |
+
+### 2. 交付物与变更清单
+
+新增（仅文档/评测资产，无主程序代码改动）：
+
+- `docs/offline-ocr-evaluation.md`：F5a 完整评估报告（候选/许可/分发条件、环境、样本与测量方法、三组检测缩放对比、分组 CER/延迟、重复运行、首次加载、内存、组件体积、最差样本、离线证据、进入 F5b 条件、未验证项与下一步）。
+- `docs/offline-ocr-samples/`：60 张固定 1920×1080 PNG + `reference.json`（每张参考文本、尺寸、字体/字号、SHA-256）+ `README.md`（来源/校对/评分口径/固定性/复现方法）+ `render_samples.py`（渲染脚本）+ `evaluate.py`（评测脚本副本）。
+- `docs/offline-ocr-results.json`：所选配置第 1 次完整运行的逐样本结果（原文/参考/编辑距离/耗时/置信度、模型哈希、内存/时序、离线证据）。
+
+未修改：`src/OCRPlus/` 主程序代码、`OCRPlus.csproj` 版本号（仍 1.5.0）、`publish/`（仍 v1.2.9）、`publish\config.json` 与根目录 `OCRPlus-settings.json`。原型环境位于仓库外 `D:\Mine\Code\Zcode\OCR_f5a_eval`（独立 venv，不纳入主工程依赖）。
+
+### 3. 验证
+
+- 环境：Windows 10 专业版 10.0.19045 x64；Intel Core i7-8550U（4 核 / 8 逻辑处理器，1.80GHz）；15.9 GiB RAM；Python 3.13.12；独立原型 RapidOCR 3.10.1 + ONNX Runtime 1.32.0（CPUExecutionProvider）+ OpenCV headless 5.1.0.95 + NumPy 2.5.5 + Pillow 13.0.0。
+- 模型：`PP-OCRv6_det_small.onnx`（9,929,594 B，SHA-256 `090f04ab…1ff94f`）、`PP-OCRv6_rec_small.onnx`（21,234,383 B，SHA-256 `6f327246…3c14884`）、`ch_ppocr_mobile_v2.0_cls_mobile.onnx`（585,532 B，SHA-256 `e47acedf…9d6215c`）；3 个模型合计 **31,749,509 B（30.28 MiB）**；哈希与 `default_models.yaml` 注册值及 `MODEL_LICENSES.md` 一致。RapidOCR 代码与自带模型 Apache-2.0，ONNX Runtime MIT；包内 `MODEL_LICENSES.md` 声明上游权重版权归百度/PaddleOCR 并允许按 Apache-2.0 分发；正式发布前仍需项目方复核完整第三方许可。
+- 检测缩放对比（同一 60 张样本、1920×1080）：
+
+| 配置 | 总体 CER | 编辑/参考字符 | P50 | P95 | 最大 | 失败样本 | 峰值工作集 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 默认 `min/736` | 8.50% | 662/7789 | 2130 ms | 2786 ms | 3656 ms | 3（小字号空输出） | 519.2 MB |
+| `max/1280` | 2.94% | 229/7789 | 1126 ms | 1613 ms | 1646 ms | 1（`small_08` 空输出） | 309.5 MB |
+| **`max/960`（选定）** | **1.45%** | **113/7789** | **810 ms** | **1330 ms** | **1655 ms** | **0** | **353.7 MB** |
+
+- 选定配置分组结果：中文 0.67%（5/742）、英文 0.00%（0/1862）、中英混排 1.46%（10/683）、小字号 3.87%（34/879）、深色界面 5.44%（50/919）、多行文本 0.52%（14/2704）；各组失败样本均为 0；总体平均置信度 0.9921。
+- 重复运行（独立进程）：CER 三次均为 1.45%；P50 810.0 / 798.1 / 800.2 ms，P95 1329.8 / 1258.3 / 1276.8 ms，最大 1655.2 / 1648.4 / 1597.8 ms，失败均 0；峰值工作集 353.7 / 354.0 / 354.2 MB；识别输出确定性一致。
+- 首次加载：导入 1.52 s（其中 RapidOCR 导入 1.18 s）+ 引擎构造 0.03 s + 3 个 ONNX 会话加载 0.546 s（det 0.257 / cls 0.067 / rec 0.223）→ 脚本开始到模型加载完成 **2.10 s**；加载后首张推理 **711 ms**；到首张结果约 2.81 s（不含 `python.exe` 启动；另测本机 venv `python -c pass` 启动约 232 ms）。重复运行模型加载 0.486–0.546 s、首张推理 699–718 ms。
+- 内存（第 1 次）：模型加载后空闲工作集 130.27 MB，相对导入 Pillow/NumPy 后（33.30 MB）空闲增量 **+96.97 MB**（相对脚本启动 23.58 MB 为 +106.69 MB；仅 3 个会话加载为 +68.75 MB）；全程峰值工作集 **353.72 MB**，峰值 Pagefile/提交 552.89 MB。
+- 组件体积：3 个模型 30.28 MiB；ONNX Runtime Python 包 52.17 MiB；OpenCV headless 125.81 MiB、NumPy 30.93 MiB、Pillow 15.42 MiB、site-packages 304.54 MiB、venv 306.07 MiB（后几项为 Python 原型依赖，不代表 F5b C# 可选组件体积；F5b 需实测 C# ONNX Runtime 原生包与组件总大小）。
+- 失败样本与最差质量：选定配置失败样本 0；最差为 `dark_09`（38.89%，单行命令行被拆成两个框并改变顺序）、`small_01`（22.22%，11–13px 小字号漏检 1 行）、`small_06`（7.59%，中英/数字间空格丢失）、`mixed_02`（5.49%）、`dark_10`（5.00%）、`multiline_07`（3.69%，多出噪点“0”）。全部计入总体 CER，未剔除。
+- 离线证据：`evaluate.py --offline` 安装 audit hook 禁止 socket/DNS/HTTP 并设置无效代理；负面对照 `socket.getaddrinfo("example.com", 80)` 与 `requests.get("https://example.com")` 均被阻止；60/60 完成且评测期间无网络访问；3 个模型首次加载日志均为 `File exists and is valid`（本地哈希校验，无下载）。**当前会话非管理员，未物理断网适配器**，已在报告明确列为限制与 F5b 复测项。
+- 进入 F5b 条件判定：模型可合法分发（满足，附许可义务）；断网可用（进程级禁用网络下满足，物理断网待 F5b 验收机复测）；总体 CER 1.45% ≤8%（满足）；P95 1.33 s ≤2 s（满足，常规截图 1920×1080 上界）。结论：**建议进入 F5b**，并采用 `Det.limit_type=max`、`Det.limit_side_len=960`，不得直接沿用 RapidOCR 默认 `min/736`。
+
+### 4. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **物理断网**：无管理员权限未禁用网络适配器；以进程级 audit hook + 无效代理 + 负面对照证明零网络访问，模型校验仅本地；需在 F5b 无凭据/物理断网验收机复测。
+2. **样本代表性**：60 张为合成截图（无照片/复杂背景/旋转倾斜/手写/低对比度/复杂两栏表格等），参考文本由渲染源文本生成并经本次执行者人工检查联系表，**未由第三方人工校对**；不能由 1.45% 推断所有真实桌面截图表现；F5b 宜补充真实脱敏截图或更复杂样本复测并如实标注。
+3. **Windows 系统 OCR 未比较**：主方案达标且部署成本可接受，未触发需求中的“部署成本过高再比较”条件；若 F5b 发现体积/部署不可接受再评估。
+4. **C# 原生实现未测**：Python 原型的组件体积、冷启动、空闲/峰值内存与延迟不等同于 F5b C# 实现（Microsoft.ML.OnnxRuntime、C# 前后处理）；C# 包体积、会话加载、P95、内存与 Python 原型一致性回归需在 F5b 实测。
+5. **其他模型/硬件/缓存**：仅测 current PP-OCRv6 small + PP-OCRv4 cls；未测 tiny/medium/server 模型或量化；仅一台 i7-8550U 4C/8T、15.9 GiB、Windows 10 x64；模型文件处于系统文件缓存中，未测冷磁盘首次读取；未覆盖低端 CPU、Win11、多屏/高 DPI 输入与后台高负载。
+6. **F5b 功能未开始**：`LocalOcrProvider`、可选组件安装/校验/按需加载、无凭据断网验收、翻译联网前确认、模拟服务零云端请求计数、卸载组件后基础版启动等均未实现/未验证。
+7. **既有遗留**：v1.5.0 F4 及之前各章未验证项（真实 Key 成功链路等）保持不变；本轮未修改主程序，未重新运行 `dotnet test`（无源码变更，基线 361 通过）。
+
+### 5. 回退步骤
+
+1. **交付物回退**：本轮无主程序代码、配置或版本号变更；如需撤销 F5a 文档/样本，可删除 `docs/offline-ocr-evaluation.md`、`docs/offline-ocr-samples/`、`docs/offline-ocr-results.json` 并回退本章报告修改（或 `git revert` 本次提交）；不会影响 v1.5.0 F4 功能与构建。
+2. **原型环境**：仓库外 `D:\Mine\Code\Zcode\OCR_f5a_eval`（含独立 `.venv` 约 306 MiB、结果 JSON、联系表与日志）可在确认后删除，不影响主程序。
+3. **发布与配置**：`publish/` 未改动（仍 v1.2.9）；未读取/修改用户配置与密钥；本轮未引入任何运行时依赖或后台服务，回退无需清理配置或模型文件。

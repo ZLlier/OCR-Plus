@@ -1,0 +1,1689 @@
+{
+  "schema": "ocrplus-f5a-eval-v1",
+  "created": "2026-12-19",
+  "environment": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "windows_version": "10.0.19045",
+    "machine": "AMD64",
+    "processor": "Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz (4 cores / 8 logical processors)",
+    "ram_gib": 15.9,
+    "python": "3.13.12",
+    "python_executable": "D:\\Mine\\Code\\Zcode\\OCR_f5a_eval\\.venv\\Scripts\\python.exe"
+  },
+  "packages": {
+    "rapidocr": "3.10.1",
+    "onnxruntime": "1.32.0",
+    "opencv-python-headless": "5.1.0.95",
+    "numpy": "2.5.5",
+    "pillow": "13.0.0",
+    "pyclipper": "1.4.0",
+    "shapely": "2.2.0",
+    "omegaconf": "2.4.0",
+    "requests": "2.34.2"
+  },
+  "models": [
+    {
+      "name": "PP-OCRv6_det_small.onnx",
+      "bytes": 9929594,
+      "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+    },
+    {
+      "name": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+      "bytes": 585532,
+      "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
+    },
+    {
+      "name": "PP-OCRv6_rec_small.onnx",
+      "bytes": 21234383,
+      "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+    }
+  ],
+  "engine_config": {
+    "engine": "onnxruntime",
+    "execution_provider": "CPUExecutionProvider",
+    "det_model": "PP-OCRv6_det_small.onnx",
+    "cls_model": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+    "rec_model": "PP-OCRv6_rec_small.onnx",
+    "det_limit_type": "max",
+    "det_limit_side_len": 960,
+    "other_params": "RapidOCR 3.10.1 defaults (onnxruntime, max_side_len=2000, rec_batch_num=6, cls enabled, text_score=0.5)",
+    "overrides": {
+      "Det.limit_type": "max",
+      "Det.limit_side_len": 960
+    }
+  },
+  "components": {
+    "models_total_bytes": 31749509,
+    "models_total_mib": 30.28,
+    "rapidocr_package_bytes": 33138519,
+    "onnxruntime_package_bytes": 54709045,
+    "opencv_headless_package_bytes": 131926378,
+    "numpy_package_bytes": 32432287,
+    "pillow_package_bytes": 16173694,
+    "site_packages_total_bytes": 319332971,
+    "venv_total_bytes": 320934212
+  },
+  "offline": {
+    "enforced": true,
+    "audit_hook_blocked_events": [
+      "socket.getaddrinfo"
+    ],
+    "negative_control": {
+      "blocked": true,
+      "error": "RuntimeError: offline evaluation blocked network access: socket.getaddrinfo",
+      "http_blocked": true,
+      "http_error": "RuntimeError: offline evaluation blocked network access: socket.getaddrinfo"
+    },
+    "env_proxies": {
+      "HTTP_PROXY": "http://127.0.0.1:9",
+      "HTTPS_PROXY": "http://127.0.0.1:9",
+      "NO_PROXY": "",
+      "HF_HUB_OFFLINE": "1"
+    },
+    "note": "测试进程禁止 socket/DNS/HTTP 访问；未使用物理断网（当前会话无管理员权限修改网络适配器）。"
+  },
+  "timing": {
+    "script_start_to_after_imports_s": 0.3380867000014405,
+    "rapidocr_import_s": 1.1834778999982518,
+    "engine_construct_s": 0.02807040000334382,
+    "model_load": {
+      "det_s": 0.25690830000530696,
+      "cls_s": 0.06672619999881135,
+      "rec_s": 0.22252589999698102,
+      "total_s": 0.5461604000010993
+    },
+    "cold_start_to_models_loaded_s": 2.1001241999983904,
+    "cold_first_inference_ms": 711.2410000045202,
+    "warmup_times_ms": [
+      711.2410000045202,
+      659.0196999968612,
+      648.457099996449,
+      758.7353999988409,
+      645.0288000050932
+    ],
+    "warmup_calls": 5,
+    "evaluation_pass_seconds": 55.98638360000041,
+    "percentile_method": "numpy.percentile linear interpolation"
+  },
+  "memory_mb": {
+    "script_start": {
+      "working_set_mb": 23.58,
+      "peak_working_set_mb": 23.59,
+      "private_mb": 13.91,
+      "peak_pagefile_mb": 13.91
+    },
+    "after_imports": {
+      "working_set_mb": 33.3,
+      "peak_working_set_mb": 33.31,
+      "private_mb": 246.41,
+      "peak_pagefile_mb": 246.41
+    },
+    "after_engine_construct": {
+      "working_set_mb": 61.52,
+      "peak_working_set_mb": 61.53,
+      "private_mb": 271.01,
+      "peak_pagefile_mb": 271.01
+    },
+    "after_model_load": {
+      "working_set_mb": 130.27,
+      "peak_working_set_mb": 141.47,
+      "private_mb": 332.7,
+      "peak_pagefile_mb": 343.31
+    },
+    "after_warmup": {
+      "working_set_mb": 137.47,
+      "peak_working_set_mb": 234.44,
+      "private_mb": 335.67,
+      "peak_pagefile_mb": 433.75
+    },
+    "final": {
+      "working_set_mb": 145.31,
+      "peak_working_set_mb": 353.72,
+      "private_mb": 343.78,
+      "peak_pagefile_mb": 552.89
+    },
+    "idle_working_set_delta_model_load": 96.97,
+    "idle_private_delta_model_load": 86.29,
+    "idle_working_set_delta_from_start": 106.69,
+    "peak_working_set_mb": 353.72,
+    "peak_pagefile_mb": 552.89,
+    "zero_ocr_baseline_note": "script_start 仅包含 Python 解释器与标准库；after_imports 含 Pillow/NumPy/RapidOCR 导入；after_model_load 为加载 3 个 ONNX 会话后的空闲值。"
+  },
+  "overall": {
+    "samples": 60,
+    "reference_chars": 7789,
+    "edits": 113,
+    "cer": 0.014507638978045962,
+    "p50_ms": 809.9850000035076,
+    "p95_ms": 1329.7576949968059,
+    "min_ms": 661.0100000034436,
+    "max_ms": 1655.2295000001322,
+    "mean_ms": 873.1032349998713,
+    "failed_samples": [],
+    "mean_confidence": 0.9921308183862434,
+    "pass_cer_threshold_8pct": true,
+    "pass_p95_threshold_2000ms": true
+  },
+  "groups": {
+    "chinese": {
+      "samples": 10,
+      "reference_chars": 742,
+      "edits": 5,
+      "cer": 0.006738544474393531,
+      "mean_sample_cer": 0.006704119850187267,
+      "max_sample_cer": 0.033707865168539325,
+      "p50_ms": 813.0677500012098,
+      "p95_ms": 866.4753949971782,
+      "min_ms": 758.5590000016964,
+      "max_ms": 888.4366999991471,
+      "mean_ms": 812.0885900003486,
+      "failed_samples": [],
+      "worst_samples": [
+        {
+          "id": "chinese_06",
+          "cer": 0.033707865168539325,
+          "edits": 3,
+          "ref_chars": 89
+        },
+        {
+          "id": "chinese_02",
+          "cer": 0.02,
+          "edits": 1,
+          "ref_chars": 50
+        },
+        {
+          "id": "chinese_01",
+          "cer": 0.013333333333333334,
+          "edits": 1,
+          "ref_chars": 75
+        }
+      ],
+      "mean_confidence": 0.9963588333333334
+    },
+    "english": {
+      "samples": 10,
+      "reference_chars": 1862,
+      "edits": 0,
+      "cer": 0.0,
+      "mean_sample_cer": 0.0,
+      "max_sample_cer": 0.0,
+      "p50_ms": 820.3854499988665,
+      "p95_ms": 903.7581400003545,
+      "min_ms": 756.2932000000728,
+      "max_ms": 933.9489999983925,
+      "mean_ms": 825.6903300003614,
+      "failed_samples": [],
+      "worst_samples": [
+        {
+          "id": "english_01",
+          "cer": 0.0,
+          "edits": 0,
+          "ref_chars": 167
+        },
+        {
+          "id": "english_02",
+          "cer": 0.0,
+          "edits": 0,
+          "ref_chars": 155
+        },
+        {
+          "id": "english_03",
+          "cer": 0.0,
+          "edits": 0,
+          "ref_chars": 184
+        }
+      ],
+      "mean_confidence": 0.9955429166666667
+    },
+    "mixed": {
+      "samples": 10,
+      "reference_chars": 683,
+      "edits": 10,
+      "cer": 0.014641288433382138,
+      "mean_sample_cer": 0.01329458730843724,
+      "max_sample_cer": 0.054945054945054944,
+      "p50_ms": 709.7728500011726,
+      "p95_ms": 793.8120850001724,
+      "min_ms": 661.0100000034436,
+      "max_ms": 817.1701000028406,
+      "mean_ms": 722.4826400015445,
+      "failed_samples": [],
+      "worst_samples": [
+        {
+          "id": "mixed_02",
+          "cer": 0.054945054945054944,
+          "edits": 5,
+          "ref_chars": 91
+        },
+        {
+          "id": "mixed_08",
+          "cer": 0.03125,
+          "edits": 2,
+          "ref_chars": 64
+        },
+        {
+          "id": "mixed_04",
+          "cer": 0.016129032258064516,
+          "edits": 1,
+          "ref_chars": 62
+        }
+      ],
+      "mean_confidence": 0.988054
+    },
+    "small": {
+      "samples": 10,
+      "reference_chars": 879,
+      "edits": 34,
+      "cer": 0.038680318543799774,
+      "mean_sample_cer": 0.03591093669612268,
+      "max_sample_cer": 0.2222222222222222,
+      "p50_ms": 760.3633500002616,
+      "p95_ms": 832.7257199973246,
+      "min_ms": 677.7213999957894,
+      "max_ms": 846.1385999980848,
+      "mean_ms": 757.8802099989844,
+      "failed_samples": [],
+      "worst_samples": [
+        {
+          "id": "small_01",
+          "cer": 0.2222222222222222,
+          "edits": 22,
+          "ref_chars": 99
+        },
+        {
+          "id": "small_06",
+          "cer": 0.0759493670886076,
+          "edits": 6,
+          "ref_chars": 79
+        },
+        {
+          "id": "small_04",
+          "cer": 0.018018018018018018,
+          "edits": 2,
+          "ref_chars": 111
+        }
+      ],
+      "mean_confidence": 0.99578645
+    },
+    "dark": {
+      "samples": 10,
+      "reference_chars": 919,
+      "edits": 50,
+      "cer": 0.0544069640914037,
+      "mean_sample_cer": 0.04875314228255405,
+      "max_sample_cer": 0.3888888888888889,
+      "p50_ms": 818.1439500003762,
+      "p95_ms": 1554.1130599995083,
+      "min_ms": 703.1150000038906,
+      "max_ms": 1655.2295000001322,
+      "mean_ms": 938.5023799994087,
+      "failed_samples": [],
+      "worst_samples": [
+        {
+          "id": "dark_09",
+          "cer": 0.3888888888888889,
+          "edits": 42,
+          "ref_chars": 108
+        },
+        {
+          "id": "dark_10",
+          "cer": 0.05,
+          "edits": 4,
+          "ref_chars": 80
+        },
+        {
+          "id": "dark_06",
+          "cer": 0.029411764705882353,
+          "edits": 2,
+          "ref_chars": 68
+        }
+      ],
+      "mean_confidence": 0.9933665833333333
+    },
+    "multiline": {
+      "samples": 10,
+      "reference_chars": 2704,
+      "edits": 14,
+      "cer": 0.005177514792899409,
+      "mean_sample_cer": 0.007333344733521374,
+      "max_sample_cer": 0.03686635944700461,
+      "p50_ms": 1135.1118499987933,
+      "p95_ms": 1353.55164499706,
+      "min_ms": 1049.0206999966176,
+      "max_ms": 1374.9661999972886,
+      "mean_ms": 1181.9752599985804,
+      "failed_samples": [],
+      "worst_samples": [
+        {
+          "id": "multiline_07",
+          "cer": 0.03686635944700461,
+          "edits": 8,
+          "ref_chars": 217
+        },
+        {
+          "id": "multiline_01",
+          "cer": 0.013333333333333334,
+          "edits": 2,
+          "ref_chars": 150
+        },
+        {
+          "id": "multiline_04",
+          "cer": 0.011834319526627219,
+          "edits": 2,
+          "ref_chars": 169
+        }
+      ],
+      "mean_confidence": 0.983676126984127
+    }
+  },
+  "samples": [
+    {
+      "id": "chinese_01",
+      "group": "chinese",
+      "file": "chinese_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 75,
+      "hyp_chars": 74,
+      "edits": 1,
+      "cer": 0.013333333333333334,
+      "time_ms": 805.3619000056642,
+      "confidence": 0.999725,
+      "failed": false,
+      "error": "",
+      "ocr_text": "项目周报摘要\n本周完成了界面调整、配置迁移与自动化测试。\n下周计划处理历史记录导出问题，并补充异常提示。\n负责人：林晓舟日期：2026年12月19日",
+      "ocr_lines": [
+        "项目周报摘要",
+        "本周完成了界面调整、配置迁移与自动化测试。",
+        "下周计划处理历史记录导出问题，并补充异常提示。",
+        "负责人：林晓舟日期：2026年12月19日"
+      ]
+    },
+    {
+      "id": "chinese_02",
+      "group": "chinese",
+      "file": "chinese_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 50,
+      "hyp_chars": 49,
+      "edits": 1,
+      "cer": 0.02,
+      "time_ms": 784.7189999956754,
+      "confidence": 0.9927199999999999,
+      "failed": false,
+      "error": "",
+      "ocr_text": "天气提醒\n今日多云转晴，最高气温 12℃，夜间最低3℃。\n北风三到四级，外出请注意添衣并携带雨具。",
+      "ocr_lines": [
+        "天气提醒",
+        "今日多云转晴，最高气温 12℃，夜间最低3℃。",
+        "北风三到四级，外出请注意添衣并携带雨具。"
+      ]
+    },
+    {
+      "id": "chinese_03",
+      "group": "chinese",
+      "file": "chinese_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 90,
+      "hyp_chars": 90,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 838.1848999997601,
+      "confidence": 0.9995966666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "城市图书馆新馆于本月正式开放，设有阅览区、自习室和儿童活动空间。\n开放时间为每日九点至二十一点，读者可凭身份证免费办理借阅证。\n馆方提醒，闭馆前半小时停止入馆，请合理安排出行时间。",
+      "ocr_lines": [
+        "城市图书馆新馆于本月正式开放，设有阅览区、自习室和儿童活动空间。",
+        "开放时间为每日九点至二十一点，读者可凭身份证免费办理借阅证。",
+        "馆方提醒，闭馆前半小时停止入馆，请合理安排出行时间。"
+      ]
+    },
+    {
+      "id": "chinese_04",
+      "group": "chinese",
+      "file": "chinese_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 76,
+      "hyp_chars": 76,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 839.6337999947718,
+      "confidence": 0.999835,
+      "failed": false,
+      "error": "",
+      "ocr_text": "通知与权限\n允许应用在后台运行，并在启动时恢复上次打开的页面。\n关闭后将不再接收消息提醒，直到下次手动打开应用。\n修改此设置不会影响已经保存的本地数据。",
+      "ocr_lines": [
+        "通知与权限",
+        "允许应用在后台运行，并在启动时恢复上次打开的页面。",
+        "关闭后将不再接收消息提醒，直到下次手动打开应用。",
+        "修改此设置不会影响已经保存的本地数据。"
+      ]
+    },
+    {
+      "id": "chinese_05",
+      "group": "chinese",
+      "file": "chinese_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 68,
+      "hyp_chars": 68,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 758.5590000016964,
+      "confidence": 0.9998666666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "张明：下午的评审会改到三点半，会议室还是三楼东侧。\n李悦：收到，我会提前把测试报告发到群里。\n张明：好的，记得附上最新的性能数据，谢谢。",
+      "ocr_lines": [
+        "张明：下午的评审会改到三点半，会议室还是三楼东侧。",
+        "李悦：收到，我会提前把测试报告发到群里。",
+        "张明：好的，记得附上最新的性能数据，谢谢。"
+      ]
+    },
+    {
+      "id": "chinese_06",
+      "group": "chinese",
+      "file": "chinese_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 89,
+      "hyp_chars": 86,
+      "edits": 3,
+      "cer": 0.033707865168539325,
+      "time_ms": 820.7735999967554,
+      "confidence": 0.9756724999999999,
+      "failed": false,
+      "error": "",
+      "ocr_text": "便携式蓝牙音箱\n支持蓝牙 5.3 连接，内置 4000mAh 电池。\n连续播放约 12 小时，充电时间约 2.5 小时。\n防护等级IPX5，重量420克，提供一年有限保修。",
+      "ocr_lines": [
+        "便携式蓝牙音箱",
+        "支持蓝牙 5.3 连接，内置 4000mAh 电池。",
+        "连续播放约 12 小时，充电时间约 2.5 小时。",
+        "防护等级IPX5，重量420克，提供一年有限保修。"
+      ]
+    },
+    {
+      "id": "chinese_07",
+      "group": "chinese",
+      "file": "chinese_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 54,
+      "hyp_chars": 54,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 763.0218000049354,
+      "confidence": 0.9997400000000001,
+      "failed": false,
+      "error": "",
+      "ocr_text": "保存失败\n无法写入配置文件，请检查目标文件夹是否具有写入权限。\n你可以重试，或选择其他位置保存后再手动导入。",
+      "ocr_lines": [
+        "保存失败",
+        "无法写入配置文件，请检查目标文件夹是否具有写入权限。",
+        "你可以重试，或选择其他位置保存后再手动导入。"
+      ]
+    },
+    {
+      "id": "chinese_08",
+      "group": "chinese",
+      "file": "chinese_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 81,
+      "hyp_chars": 81,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 792.0746000017971,
+      "confidence": 0.9996700000000001,
+      "failed": false,
+      "error": "",
+      "ocr_text": "清晨的河面浮着一层薄雾，岸边的柳枝在微风里轻轻摆动。\n远处传来几声船笛，码头上的工人开始整理缆绳和木箱。\n太阳升起以后，街道渐渐热闹起来，早点铺子飘出淡淡的热气。",
+      "ocr_lines": [
+        "清晨的河面浮着一层薄雾，岸边的柳枝在微风里轻轻摆动。",
+        "远处传来几声船笛，码头上的工人开始整理缆绳和木箱。",
+        "太阳升起以后，街道渐渐热闹起来，早点铺子飘出淡淡的热气。"
+      ]
+    },
+    {
+      "id": "chinese_09",
+      "group": "chinese",
+      "file": "chinese_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 77,
+      "hyp_chars": 77,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 888.4366999991471,
+      "confidence": 0.99725,
+      "failed": false,
+      "error": "",
+      "ocr_text": "行程安排\n第一天：抵达杭州，入住西湖附近酒店，傍晚自由活动。\n第二天：参观博物馆与灵隐寺，下午乘船游览湖区。\n第三天：早餐后返回，预计中午十二点到达车站。",
+      "ocr_lines": [
+        "行程安排",
+        "第一天：抵达杭州，入住西湖附近酒店，傍晚自由活动。",
+        "第二天：参观博物馆与灵隐寺，下午乘船游览湖区。",
+        "第三天：早餐后返回，预计中午十二点到达车站。"
+      ]
+    },
+    {
+      "id": "chinese_10",
+      "group": "chinese",
+      "file": "chinese_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 82,
+      "hyp_chars": 82,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 830.1206000032835,
+      "confidence": 0.9995125,
+      "failed": false,
+      "error": "",
+      "ocr_text": "番茄鸡蛋面\n准备两个番茄、三个鸡蛋和适量面条，番茄切块备用。\n热锅倒油炒散鸡蛋盛出，再下番茄翻炒出汁并加水煮开。\n放入面条煮熟，加入炒好的鸡蛋，最后用盐和葱花调味。",
+      "ocr_lines": [
+        "番茄鸡蛋面",
+        "准备两个番茄、三个鸡蛋和适量面条，番茄切块备用。",
+        "热锅倒油炒散鸡蛋盛出，再下番茄翻炒出汁并加水煮开。",
+        "放入面条煮熟，加入炒好的鸡蛋，最后用盐和葱花调味。"
+      ]
+    },
+    {
+      "id": "english_01",
+      "group": "english",
+      "file": "english_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 167,
+      "hyp_chars": 167,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 818.1737999984762,
+      "confidence": 0.99853,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Weekly Update\nThe new settings page is ready for review.\nPlease verify the keyboard shortcuts and export flow.\nSend feedback by Friday so we can plan the next release.",
+      "ocr_lines": [
+        "Weekly Update",
+        "The new settings page is ready for review.",
+        "Please verify the keyboard shortcuts and export flow.",
+        "Send feedback by Friday so we can plan the next release."
+      ]
+    },
+    {
+      "id": "english_02",
+      "group": "english",
+      "file": "english_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 155,
+      "hyp_chars": 155,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 822.5970999992569,
+      "confidence": 0.9942233333333332,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Your backup finished successfully at 09:42 UTC.\n12 files were updated and 0 conflicts were found.\nOpen the activity log to inspect each processed document.",
+      "ocr_lines": [
+        "Your backup finished successfully at 09:42 UTC.",
+        "12 files were updated and 0 conflicts were found.",
+        "Open the activity log to inspect each processed document."
+      ]
+    },
+    {
+      "id": "english_03",
+      "group": "english",
+      "file": "english_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 184,
+      "hyp_chars": 184,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 857.0400000025984,
+      "confidence": 0.9984425,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Connection Problem\nConnection timed out while contacting the update service.\nCheck your network connection and try again in a few minutes.\nYour existing settings have not been changed.",
+      "ocr_lines": [
+        "Connection Problem",
+        "Connection timed out while contacting the update service.",
+        "Check your network connection and try again in a few minutes.",
+        "Your existing settings have not been changed."
+      ]
+    },
+    {
+      "id": "english_04",
+      "group": "english",
+      "file": "english_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 204,
+      "hyp_chars": 204,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 756.2932000000728,
+      "confidence": 0.9979166666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Remote teams often rely on short written updates to stay aligned.\nA clear summary should mention decisions, open questions, and next steps.\nKeeping each note concise makes it easier for others to respond.",
+      "ocr_lines": [
+        "Remote teams often rely on short written updates to stay aligned.",
+        "A clear summary should mention decisions, open questions, and next steps.",
+        "Keeping each note concise makes it easier for others to respond."
+      ]
+    },
+    {
+      "id": "english_05",
+      "group": "english",
+      "file": "english_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 169,
+      "hyp_chars": 169,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 769.7767999998177,
+      "confidence": 0.9949666666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Order #A-2048 has been shipped via standard delivery.\nEstimated arrival: December 21, between 10:00 and 14:00.\nYou can track the parcel from the Orders page at any time.",
+      "ocr_lines": [
+        "Order #A-2048 has been shipped via standard delivery.",
+        "Estimated arrival: December 21, between 10:00 and 14:00.",
+        "You can track the parcel from the Orders page at any time."
+      ]
+    },
+    {
+      "id": "english_06",
+      "group": "english",
+      "file": "english_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 200,
+      "hyp_chars": 200,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 933.9489999983925,
+      "confidence": 0.9941375,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Password Reminder\nUse a unique passphrase for every account you create.\nNever share verification codes with anyone, even support staff.\nEnable two-factor authentication whenever the service offers it.",
+      "ocr_lines": [
+        "Password Reminder",
+        "Use a unique passphrase for every account you create.",
+        "Never share verification codes with anyone, even support staff.",
+        "Enable two-factor authentication whenever the service offers it."
+      ]
+    },
+    {
+      "id": "english_07",
+      "group": "english",
+      "file": "english_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 175,
+      "hyp_chars": 175,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 761.6094999975758,
+      "confidence": 0.9968933333333334,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Light rain is expected across the coast tomorrow morning.\nWinds will remain gentle, with a high of 18 degrees Celsius.\nDrivers should allow extra time for the morning commute.",
+      "ocr_lines": [
+        "Light rain is expected across the coast tomorrow morning.",
+        "Winds will remain gentle, with a high of 18 degrees Celsius.",
+        "Drivers should allow extra time for the morning commute."
+      ]
+    },
+    {
+      "id": "english_08",
+      "group": "english",
+      "file": "english_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 204,
+      "hyp_chars": 204,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 866.8582000027527,
+      "confidence": 0.988925,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Exporting Settings\nTo export a configuration, open Settings and choose Export.\nSelect whether credentials should be included, then enter a password.\nThe resulting file can be imported on another computer.",
+      "ocr_lines": [
+        "Exporting Settings",
+        "To export a configuration, open Settings and choose Export.",
+        "Select whether credentials should be included, then enter a password.",
+        "The resulting file can be imported on another computer."
+      ]
+    },
+    {
+      "id": "english_09",
+      "group": "english",
+      "file": "english_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 206,
+      "hyp_chars": 206,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 855.9976000033203,
+      "confidence": 0.9928475,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Design Review Notes\nThe layout should keep actions close to the content they affect.\nAvoid placing important controls below long scrollable regions.\nWe will test the updated dialog at 100% and 150% scaling.",
+      "ocr_lines": [
+        "Design Review Notes",
+        "The layout should keep actions close to the content they affect.",
+        "Avoid placing important controls below long scrollable regions.",
+        "We will test the updated dialog at 100% and 150% scaling."
+      ]
+    },
+    {
+      "id": "english_10",
+      "group": "english",
+      "file": "english_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 198,
+      "hyp_chars": 198,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 814.608100001351,
+      "confidence": 0.9985466666666666,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Ocean currents move heat from the tropics toward the poles.\nChanges in water temperature can influence weather patterns far inland.\nScientists use drifting sensors to collect long-term measurements.",
+      "ocr_lines": [
+        "Ocean currents move heat from the tropics toward the poles.",
+        "Changes in water temperature can influence weather patterns far inland.",
+        "Scientists use drifting sensors to collect long-term measurements."
+      ]
+    },
+    {
+      "id": "mixed_01",
+      "group": "mixed",
+      "file": "mixed_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 53,
+      "hyp_chars": 53,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 661.0100000034436,
+      "confidence": 0.986225,
+      "failed": false,
+      "error": "",
+      "ocr_text": "按 Ctrl+Enter 复制当前内容并关闭窗口。\n需要重新识别时，点击 Repeat 按钮或使用快捷键。",
+      "ocr_lines": [
+        "按 Ctrl+Enter 复制当前内容并关闭窗口。",
+        "需要重新识别时，点击 Repeat 按钮或使用快捷键。"
+      ]
+    },
+    {
+      "id": "mixed_02",
+      "group": "mixed",
+      "file": "mixed_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 91,
+      "hyp_chars": 90,
+      "edits": 5,
+      "cer": 0.054945054945054944,
+      "time_ms": 817.1701000028406,
+      "confidence": 0.994295,
+      "failed": false,
+      "error": "",
+      "ocr_text": "OCR设置\n默认引擎：PaddleOCR PP-OCRv6 (ONNX Runtime CPU)\n输出格式：纯文本UTF-8，保留标点与大小写。\n离线模式下不会上传图片到云端服务。",
+      "ocr_lines": [
+        "OCR设置",
+        "默认引擎：PaddleOCR PP-OCRv6 (ONNX Runtime CPU)",
+        "输出格式：纯文本UTF-8，保留标点与大小写。",
+        "离线模式下不会上传图片到云端服务。"
+      ]
+    },
+    {
+      "id": "mixed_03",
+      "group": "mixed",
+      "file": "mixed_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 70,
+      "hyp_chars": 70,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 765.2633999969112,
+      "confidence": 0.98583,
+      "failed": false,
+      "error": "",
+      "ocr_text": "打开 config.json 后，将 EnableHistory 设置为 true。\n保存文件并重启 OCRPlus.exe，修改即可生效。",
+      "ocr_lines": [
+        "打开 config.json 后，将 EnableHistory 设置为 true。",
+        "保存文件并重启 OCRPlus.exe，修改即可生效。"
+      ]
+    },
+    {
+      "id": "mixed_04",
+      "group": "mixed",
+      "file": "mixed_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 62,
+      "hyp_chars": 61,
+      "edits": 1,
+      "cer": 0.016129032258064516,
+      "time_ms": 675.797000003513,
+      "confidence": 0.985155,
+      "failed": false,
+      "error": "",
+      "ocr_text": "今天的 stand-up 会议改到10:30，会议链接已更新。\n请提前查看 Jira 看板上的 task 列表并更新进度。",
+      "ocr_lines": [
+        "今天的 stand-up 会议改到10:30，会议链接已更新。",
+        "请提前查看 Jira 看板上的 task 列表并更新进度。"
+      ]
+    },
+    {
+      "id": "mixed_05",
+      "group": "mixed",
+      "file": "mixed_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 78,
+      "hyp_chars": 78,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 708.5738000023412,
+      "confidence": 0.9994799999999999,
+      "failed": false,
+      "error": "",
+      "ocr_text": "This update adds undo support (Ctrl+Z) for merged lines.\n新增“撤销合并”按钮，可恢复合并前的换行。",
+      "ocr_lines": [
+        "This update adds undo support (Ctrl+Z) for merged lines.",
+        "新增“撤销合并”按钮，可恢复合并前的换行。"
+      ]
+    },
+    {
+      "id": "mixed_06",
+      "group": "mixed",
+      "file": "mixed_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 69,
+      "hyp_chars": 68,
+      "edits": 1,
+      "cer": 0.014492753623188406,
+      "time_ms": 740.1112000006833,
+      "confidence": 0.99766,
+      "failed": false,
+      "error": "",
+      "ocr_text": "调用 OcrService.StartAsync 时传入 PNG 字节与场景路由。\n若主接口返回额度错误，最多切换一次fallback。",
+      "ocr_lines": [
+        "调用 OcrService.StartAsync 时传入 PNG 字节与场景路由。",
+        "若主接口返回额度错误，最多切换一次fallback。"
+      ]
+    },
+    {
+      "id": "mixed_07",
+      "group": "mixed",
+      "file": "mixed_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 62,
+      "hyp_chars": 62,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 698.2101000030525,
+      "confidence": 0.9900549999999999,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Version 1.5.0 已修复窗口高度不足导致的按钮裁切。\n请在 Settings → About 中查看完整更新日志。",
+      "ocr_lines": [
+        "Version 1.5.0 已修复窗口高度不足导致的按钮裁切。",
+        "请在 Settings → About 中查看完整更新日志。"
+      ]
+    },
+    {
+      "id": "mixed_08",
+      "group": "mixed",
+      "file": "mixed_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 64,
+      "hyp_chars": 64,
+      "edits": 2,
+      "cer": 0.03125,
+      "time_ms": 710.7406000068295,
+      "confidence": 0.974765,
+      "failed": false,
+      "error": "",
+      "ocr_text": "API 请求失败(HTTP 429)：请稍后重试或检查配额。\n错误码 RateLimitExceeded 不会触发备用接口切换。",
+      "ocr_lines": [
+        "API 请求失败(HTTP 429)：请稍后重试或检查配额。",
+        "错误码 RateLimitExceeded 不会触发备用接口切换。"
+      ]
+    },
+    {
+      "id": "mixed_09",
+      "group": "mixed",
+      "file": "mixed_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 72,
+      "hyp_chars": 72,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 708.8050999955158,
+      "confidence": 0.9815149999999999,
+      "failed": false,
+      "error": "",
+      "ocr_text": "打开 README.md，搜索“离线 OCR”章节并阅读说明。\n示例命令：dotnet build OCRPlus.sln -c Release",
+      "ocr_lines": [
+        "打开 README.md，搜索“离线 OCR”章节并阅读说明。",
+        "示例命令：dotnet build OCRPlus.sln -c Release"
+      ]
+    },
+    {
+      "id": "mixed_10",
+      "group": "mixed",
+      "file": "mixed_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 62,
+      "hyp_chars": 62,
+      "edits": 1,
+      "cer": 0.016129032258064516,
+      "time_ms": 739.1451000003144,
+      "confidence": 0.98556,
+      "failed": false,
+      "error": "",
+      "ocr_text": "邮箱里收到—封主题为 Project Plan 的会议邀请。\n请确认附件中的 budget_v2.xlsx 是否为最新版本。",
+      "ocr_lines": [
+        "邮箱里收到—封主题为 Project Plan 的会议邀请。",
+        "请确认附件中的 budget_v2.xlsx 是否为最新版本。"
+      ]
+    },
+    {
+      "id": "small_01",
+      "group": "small",
+      "file": "small_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 99,
+      "hyp_chars": 77,
+      "edits": 22,
+      "cer": 0.2222222222222222,
+      "time_ms": 816.3321999963955,
+      "confidence": 0.999635,
+      "failed": false,
+      "error": "",
+      "ocr_text": "常规设置\n启动时恢复上次会话，并在后台保持托盘图标可见。\n自动复制功能默认开启，可在高级选项中单独关闭。\n更改语言或主题后，部分界面需要重新打开才能生效。",
+      "ocr_lines": [
+        "常规设置",
+        "启动时恢复上次会话，并在后台保持托盘图标可见。",
+        "自动复制功能默认开启，可在高级选项中单独关闭。",
+        "更改语言或主题后，部分界面需要重新打开才能生效。"
+      ]
+    },
+    {
+      "id": "small_02",
+      "group": "small",
+      "file": "small_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 115,
+      "hyp_chars": 113,
+      "edits": 2,
+      "cer": 0.017391304347826087,
+      "time_ms": 801.5649000008125,
+      "confidence": 0.996222,
+      "failed": false,
+      "error": "",
+      "ocr_text": "隐私与数据\n诊断日志默认关闭，开启后仅记录操作类型、耗时和错误码。\n日志不会包含识别文本、原文、译文或API密钥。\n历史记录使用 Windows DPAPI 加密，仅当前用户可解密。\n清空历史记录会同时删除临时文件与备份文件。",
+      "ocr_lines": [
+        "隐私与数据",
+        "诊断日志默认关闭，开启后仅记录操作类型、耗时和错误码。",
+        "日志不会包含识别文本、原文、译文或API密钥。",
+        "历史记录使用 Windows DPAPI 加密，仅当前用户可解密。",
+        "清空历史记录会同时删除临时文件与备份文件。"
+      ]
+    },
+    {
+      "id": "small_03",
+      "group": "small",
+      "file": "small_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 76,
+      "hyp_chars": 76,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 718.2551000005333,
+      "confidence": 0.9991,
+      "failed": false,
+      "error": "",
+      "ocr_text": "快捷键冲突时，保存操作会失败并恢复之前的注册状态。\n留空某个热键输入框即可禁用对应动作，不影响托盘入口。\n修改热键后无需重启程序，新的组合键会立即生效。",
+      "ocr_lines": [
+        "快捷键冲突时，保存操作会失败并恢复之前的注册状态。",
+        "留空某个热键输入框即可禁用对应动作，不影响托盘入口。",
+        "修改热键后无需重启程序，新的组合键会立即生效。"
+      ]
+    },
+    {
+      "id": "small_04",
+      "group": "small",
+      "file": "small_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 111,
+      "hyp_chars": 110,
+      "edits": 2,
+      "cer": 0.018018018018018018,
+      "time_ms": 805.0211000008858,
+      "confidence": 0.9918075,
+      "failed": false,
+      "error": "",
+      "ocr_text": "更新检查：当前版本已是最新，无需下载额外组件。\n上次检直时间：2026-12-1909:30，检查结果：正常。\n如需手动安装，请先退出正在运行的程序再替换可执行文件。\n配置文件位于程序目录，迁移时请连同加密数据一并备份。",
+      "ocr_lines": [
+        "更新检查：当前版本已是最新，无需下载额外组件。",
+        "上次检直时间：2026-12-1909:30，检查结果：正常。",
+        "如需手动安装，请先退出正在运行的程序再替换可执行文件。",
+        "配置文件位于程序目录，迁移时请连同加密数据一并备份。"
+      ]
+    },
+    {
+      "id": "small_05",
+      "group": "small",
+      "file": "small_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 82,
+      "hyp_chars": 81,
+      "edits": 1,
+      "cer": 0.012195121951219513,
+      "time_ms": 770.6636000002618,
+      "confidence": 0.9937033333333334,
+      "failed": false,
+      "error": "",
+      "ocr_text": "无法连接翻译服务，请确认网络状态后重试当前请求。\n原文已经保留在窗口中，你可以复制原文或稍后重新翻译。\n翻译失败不会影响已完成的OCR 结果，也不会重复写入历史。",
+      "ocr_lines": [
+        "无法连接翻译服务，请确认网络状态后重试当前请求。",
+        "原文已经保留在窗口中，你可以复制原文或稍后重新翻译。",
+        "翻译失败不会影响已完成的OCR 结果，也不会重复写入历史。"
+      ]
+    },
+    {
+      "id": "small_06",
+      "group": "small",
+      "file": "small_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 79,
+      "hyp_chars": 73,
+      "edits": 6,
+      "cer": 0.0759493670886076,
+      "time_ms": 687.2971999982838,
+      "confidence": 0.9953566666666666,
+      "failed": false,
+      "error": "",
+      "ocr_text": "接口名称：百度通用文字识别（标准版）状态：可用\n平均耗时：842毫秒最近调用：今天09:28:16\n本月已用：126次剩余额度请以服务商控制台为准",
+      "ocr_lines": [
+        "接口名称：百度通用文字识别（标准版）状态：可用",
+        "平均耗时：842毫秒最近调用：今天09:28:16",
+        "本月已用：126次剩余额度请以服务商控制台为准"
+      ]
+    },
+    {
+      "id": "small_07",
+      "group": "small",
+      "file": "small_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 78,
+      "hyp_chars": 78,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 846.1385999980848,
+      "confidence": 0.9997733333333333,
+      "failed": false,
+      "error": "",
+      "ocr_text": "第一次使用请先在设置中填写服务商凭据并完成接口测试。\n测试通过之前无法保存新的默认接口或场景接口配置。\n测试仅验证所选产品，不会自动触发备用接口或识别请求。",
+      "ocr_lines": [
+        "第一次使用请先在设置中填写服务商凭据并完成接口测试。",
+        "测试通过之前无法保存新的默认接口或场景接口配置。",
+        "测试仅验证所选产品，不会自动触发备用接口或识别请求。"
+      ]
+    },
+    {
+      "id": "small_08",
+      "group": "small",
+      "file": "small_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 75,
+      "hyp_chars": 75,
+      "edits": 1,
+      "cer": 0.013333333333333334,
+      "time_ms": 677.7213999957894,
+      "confidence": 0.9909366666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "截图后会先隐藏本程序的结果窗、翻译窗和进度窗。\n等待窗口合成刷新完成，再抓取当前屏尊区域的内容。\n如果显示器布局或缩放发生变化，需要重新框选识别区域。",
+      "ocr_lines": [
+        "截图后会先隐藏本程序的结果窗、翻译窗和进度窗。",
+        "等待窗口合成刷新完成，再抓取当前屏尊区域的内容。",
+        "如果显示器布局或缩放发生变化，需要重新框选识别区域。"
+      ]
+    },
+    {
+      "id": "small_09",
+      "group": "small",
+      "file": "small_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 78,
+      "hyp_chars": 78,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 705.7448999985354,
+      "confidence": 0.9998133333333333,
+      "failed": false,
+      "error": "",
+      "ocr_text": "进度提示在识别超过三百毫秒后出现，完成时会自动消失。\n耗时超过两秒时显示当前产品与已用时间，并允许取消。\n重试会复用内存中的图片，取消后不会显示迟到的结果。",
+      "ocr_lines": [
+        "进度提示在识别超过三百毫秒后出现，完成时会自动消失。",
+        "耗时超过两秒时显示当前产品与已用时间，并允许取消。",
+        "重试会复用内存中的图片，取消后不会显示迟到的结果。"
+      ]
+    },
+    {
+      "id": "small_10",
+      "group": "small",
+      "file": "small_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 86,
+      "hyp_chars": 86,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 750.0631000002613,
+      "confidence": 0.9915166666666666,
+      "failed": false,
+      "error": "",
+      "ocr_text": "导出配置时可选择是否包含 API 密钥，包含密钥必须设置密码。\n导入配置会提示将要应用的选项，确认后才会替换当前设置。\n历史记录数据不会进入导出包，也不会写入诊断日志文件。",
+      "ocr_lines": [
+        "导出配置时可选择是否包含 API 密钥，包含密钥必须设置密码。",
+        "导入配置会提示将要应用的选项，确认后才会替换当前设置。",
+        "历史记录数据不会进入导出包，也不会写入诊断日志文件。"
+      ]
+    },
+    {
+      "id": "dark_01",
+      "group": "dark",
+      "file": "dark_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 119,
+      "hyp_chars": 119,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 868.9813000019058,
+      "confidence": 0.9956666666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Build completed successfully in 4.2s\n0 errors, 2 warnings, 148 tests passed\nArtifacts written to output/release/win-x64",
+      "ocr_lines": [
+        "Build completed successfully in 4.2s",
+        "0 errors, 2 warnings, 148 tests passed",
+        "Artifacts written to output/release/win-x64"
+      ]
+    },
+    {
+      "id": "dark_02",
+      "group": "dark",
+      "file": "dark_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 61,
+      "hyp_chars": 61,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 781.752899994899,
+      "confidence": 0.9990899999999999,
+      "failed": false,
+      "error": "",
+      "ocr_text": "终端会话已连接到本地服务。\n正在加载模型：PP-OCRv6_det_small.onnx\n加载完成，开始处理待识别的截图。",
+      "ocr_lines": [
+        "终端会话已连接到本地服务。",
+        "正在加载模型：PP-OCRv6_det_small.onnx",
+        "加载完成，开始处理待识别的截图。"
+      ]
+    },
+    {
+      "id": "dark_03",
+      "group": "dark",
+      "file": "dark_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 73,
+      "hyp_chars": 73,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 745.9640000015497,
+      "confidence": 0.9995533333333334,
+      "failed": false,
+      "error": "",
+      "ocr_text": "陈默：今晚的版本已经打包，麻烦帮忙做一次回归。\n王宁：好的，我先检查设置页和历史记录的交互。\n陈默：重点看一下关闭历史时的提示，以及重启后的数据。",
+      "ocr_lines": [
+        "陈默：今晚的版本已经打包，麻烦帮忙做一次回归。",
+        "王宁：好的，我先检查设置页和历史记录的交互。",
+        "陈默：重点看一下关闭历史时的提示，以及重启后的数据。"
+      ]
+    },
+    {
+      "id": "dark_04",
+      "group": "dark",
+      "file": "dark_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 94,
+      "hyp_chars": 94,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 831.2135000014678,
+      "confidence": 0.9973433333333332,
+      "failed": false,
+      "error": "",
+      "ocr_text": "const timeout = 15000;\nif (!request.IsCurrent(id)) return;\nlogger.Info(\"ocr done\", elapsedMs);",
+      "ocr_lines": [
+        "const timeout = 15000;",
+        "if (!request.IsCurrent(id)) return;",
+        "logger.Info(\"ocr done\", elapsedMs);"
+      ]
+    },
+    {
+      "id": "dark_05",
+      "group": "dark",
+      "file": "dark_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 104,
+      "hyp_chars": 104,
+      "edits": 2,
+      "cer": 0.019230769230769232,
+      "time_ms": 849.6441999959643,
+      "confidence": 0.9990933333333333,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Settings saved. 正在重新注册全局热键..\nHotkey F4 registered successfully.\nHotkey Shift+F4 registered successfully.",
+      "ocr_lines": [
+        "Settings saved. 正在重新注册全局热键..",
+        "Hotkey F4 registered successfully.",
+        "Hotkey Shift+F4 registered successfully."
+      ]
+    },
+    {
+      "id": "dark_06",
+      "group": "dark",
+      "file": "dark_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 68,
+      "hyp_chars": 68,
+      "edits": 2,
+      "cer": 0.029411764705882353,
+      "time_ms": 713.522699996247,
+      "confidence": 0.9933066666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "网络已断开，离线识别模式已启用。\n图片只在本机处理，不会上传到云端。\n本地模型版本：PP-OCRv6 small(Apache-2.0)",
+      "ocr_lines": [
+        "网络已断开，离线识别模式已启用。",
+        "图片只在本机处理，不会上传到云端。",
+        "本地模型版本：PP-OCRv6 small(Apache-2.0)"
+      ]
+    },
+    {
+      "id": "dark_07",
+      "group": "dark",
+      "file": "dark_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 134,
+      "hyp_chars": 134,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1430.5262999987463,
+      "confidence": 0.99628,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Connection lost. Retrying in 5 seconds...\nAttempt 2 of 5 failed: host unreachable.\nCached data will be used until the network returns.",
+      "ocr_lines": [
+        "Connection lost. Retrying in 5 seconds...",
+        "Attempt 2 of 5 failed: host unreachable.",
+        "Cached data will be used until the network returns."
+      ]
+    },
+    {
+      "id": "dark_08",
+      "group": "dark",
+      "file": "dark_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 78,
+      "hyp_chars": 78,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 703.1150000038906,
+      "confidence": 0.98856,
+      "failed": false,
+      "error": "",
+      "ocr_text": "下载完成：60 张样本已保存到本地目录。\n正在计算字符错误率并汇总延迟数据。\n评估结果将写入 docs/offline-ocr-evaluation.md。",
+      "ocr_lines": [
+        "下载完成：60 张样本已保存到本地目录。",
+        "正在计算字符错误率并汇总延迟数据。",
+        "评估结果将写入 docs/offline-ocr-evaluation.md。"
+      ]
+    },
+    {
+      "id": "dark_09",
+      "group": "dark",
+      "file": "dark_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 108,
+      "hyp_chars": 108,
+      "edits": 42,
+      "cer": 0.3888888888888889,
+      "time_ms": 805.0743999992847,
+      "confidence": 0.9955525000000001,
+      "failed": false,
+      "error": "",
+      "ocr_text": "--samples docs/offline-ocr-samples\n$ python evaluate.py\nloaded 60 samples\nwarmup done, starting benchmark...",
+      "ocr_lines": [
+        "--samples docs/offline-ocr-samples",
+        "$ python evaluate.py",
+        "loaded 60 samples",
+        "warmup done, starting benchmark..."
+      ]
+    },
+    {
+      "id": "dark_10",
+      "group": "dark",
+      "file": "dark_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 80,
+      "hyp_chars": 76,
+      "edits": 4,
+      "cer": 0.05,
+      "time_ms": 1655.2295000001322,
+      "confidence": 0.96922,
+      "failed": false,
+      "error": "",
+      "ocr_text": "提醒：你有3条未读消息（2条来自项目组）。\nProject Alpha 的截止日期调整为12 月 24 日。\n请在本周内完成 review 并回复确认。",
+      "ocr_lines": [
+        "提醒：你有3条未读消息（2条来自项目组）。",
+        "Project Alpha 的截止日期调整为12 月 24 日。",
+        "请在本周内完成 review 并回复确认。"
+      ]
+    },
+    {
+      "id": "multiline_01",
+      "group": "multiline",
+      "file": "multiline_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 150,
+      "hyp_chars": 152,
+      "edits": 2,
+      "cer": 0.013333333333333334,
+      "time_ms": 1101.3422999967588,
+      "confidence": 0.9611728571428572,
+      "failed": false,
+      "error": "",
+      "ocr_text": "在远程协作中，清晰的文字记录能够减少重复沟通。\n每次讨论结束后，最好把结论、负责人和完成时间写下来。\n0\n如果任务发生变化，应及时更新文档并通知相关成员。\n对于尚未确定的问题，可以单独列出并标注需要谁来确认。\n简短而具体的描述通常比长篇说明更容易执行。\n坚持记录几周之后，团队就能积累一份可靠的决策档案。",
+      "ocr_lines": [
+        "在远程协作中，清晰的文字记录能够减少重复沟通。",
+        "每次讨论结束后，最好把结论、负责人和完成时间写下来。",
+        "0",
+        "如果任务发生变化，应及时更新文档并通知相关成员。",
+        "对于尚未确定的问题，可以单独列出并标注需要谁来确认。",
+        "简短而具体的描述通常比长篇说明更容易执行。",
+        "坚持记录几周之后，团队就能积累一份可靠的决策档案。"
+      ]
+    },
+    {
+      "id": "multiline_02",
+      "group": "multiline",
+      "file": "multiline_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 459,
+      "hyp_chars": 459,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1327.3782999967807,
+      "confidence": 0.9933550000000001,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Good documentation explains not only what the software does, but also why.\nWhen a decision is written down, future readers can understand the trade-offs.\nShort paragraphs and consistent headings make long pages easier to scan.\nExamples should be realistic, minimal, and safe to share with other people.\nIf a document becomes outdated, update it or mark the missing details clearly.\nClear writing saves time for both the authors and the people who follow them.",
+      "ocr_lines": [
+        "Good documentation explains not only what the software does, but also why.",
+        "When a decision is written down, future readers can understand the trade-offs.",
+        "Short paragraphs and consistent headings make long pages easier to scan.",
+        "Examples should be realistic, minimal, and safe to share with other people.",
+        "If a document becomes outdated, update it or mark the missing details clearly.",
+        "Clear writing saves time for both the authors and the people who follow them."
+      ]
+    },
+    {
+      "id": "multiline_03",
+      "group": "multiline",
+      "file": "multiline_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 177,
+      "hyp_chars": 175,
+      "edits": 2,
+      "cer": 0.011299435028248588,
+      "time_ms": 1122.9528999974718,
+      "confidence": 0.9907616666666667,
+      "failed": false,
+      "error": "",
+      "ocr_text": "离线OCR 验证需要固定样本、参考文本和可重复的测量脚本。\n样本应覆盖中文、英文、中英混排、小字号、深色界面和多行文本。\n每个分组至少准备10 张图片，并记录生成方式与校验信息。\n测试前先预热模型，再统计 P50、P95、峰值内存和组件体积。\n字符错误率按编辑距离总和除以参考字符总数计算。\n如果指标没有达标，应在报告中说明原因并提出下一轮验证方案。",
+      "ocr_lines": [
+        "离线OCR 验证需要固定样本、参考文本和可重复的测量脚本。",
+        "样本应覆盖中文、英文、中英混排、小字号、深色界面和多行文本。",
+        "每个分组至少准备10 张图片，并记录生成方式与校验信息。",
+        "测试前先预热模型，再统计 P50、P95、峰值内存和组件体积。",
+        "字符错误率按编辑距离总和除以参考字符总数计算。",
+        "如果指标没有达标，应在报告中说明原因并提出下一轮验证方案。"
+      ]
+    },
+    {
+      "id": "multiline_04",
+      "group": "multiline",
+      "file": "multiline_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 169,
+      "hyp_chars": 171,
+      "edits": 2,
+      "cer": 0.011834319526627219,
+      "time_ms": 1147.2708000001148,
+      "confidence": 0.9540922222222221,
+      "failed": false,
+      "error": "",
+      "ocr_text": "周六上午，社区中心将举办旧书交换活动。\n居民可以携带保存完好的书籍到一楼大厅登记。\n0\n每本参加交换的书都会获得一张编号卡片。\n活动开始后，大家可凭卡片挑选自己感兴趣的图书。\n现场还设置了阅读角，供家长和孩子一起休息。\n请勿携带杂志、练习册或严重破损的图书入场。\n活动时间为九点至十二点，无需提前报名。\n结束后剩余书籍将统一捐赠给社区图书室。",
+      "ocr_lines": [
+        "周六上午，社区中心将举办旧书交换活动。",
+        "居民可以携带保存完好的书籍到一楼大厅登记。",
+        "0",
+        "每本参加交换的书都会获得一张编号卡片。",
+        "活动开始后，大家可凭卡片挑选自己感兴趣的图书。",
+        "现场还设置了阅读角，供家长和孩子一起休息。",
+        "请勿携带杂志、练习册或严重破损的图书入场。",
+        "活动时间为九点至十二点，无需提前报名。",
+        "结束后剩余书籍将统一捐赠给社区图书室。"
+      ]
+    },
+    {
+      "id": "multiline_05",
+      "group": "multiline",
+      "file": "multiline_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 451,
+      "hyp_chars": 451,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1270.0314999965485,
+      "confidence": 0.9967085714285714,
+      "failed": false,
+      "error": "",
+      "ocr_text": "The library will extend its opening hours during the exam period.\nFrom next Monday, the reading rooms will stay open until midnight.\nStudents must bring their ID cards to enter after 10 p.m.\nGroup study rooms can be reserved online up to three days in advance.\nFood and drinks are allowed only in the lounge on the ground floor.\nLibrary staff ask visitors to keep phone calls short and quiet.\nRegular opening hours will resume at the end of the month.",
+      "ocr_lines": [
+        "The library will extend its opening hours during the exam period.",
+        "From next Monday, the reading rooms will stay open until midnight.",
+        "Students must bring their ID cards to enter after 10 p.m.",
+        "Group study rooms can be reserved online up to three days in advance.",
+        "Food and drinks are allowed only in the lounge on the ground floor.",
+        "Library staff ask visitors to keep phone calls short and quiet.",
+        "Regular opening hours will resume at the end of the month."
+      ]
+    },
+    {
+      "id": "multiline_06",
+      "group": "multiline",
+      "file": "multiline_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 164,
+      "hyp_chars": 164,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1113.5098000013386,
+      "confidence": 0.9997842857142858,
+      "failed": false,
+      "error": "",
+      "ocr_text": "设置页中的每个选项都会在保存前进行校验。\n如果热键已被其他程序占用，界面会显示具体原因。\n用户可以修改组合键，也可以清空输入框来禁用该功能。\n保存失败时，程序会恢复到修改前的配置与热键状态。\n涉及接口或凭据的更改还需要先通过接口测试。\n启用备用接口前，程序会提示可能产生的额外费用。\n所有确认步骤都完成后，新的设置才会真正生效。",
+      "ocr_lines": [
+        "设置页中的每个选项都会在保存前进行校验。",
+        "如果热键已被其他程序占用，界面会显示具体原因。",
+        "用户可以修改组合键，也可以清空输入框来禁用该功能。",
+        "保存失败时，程序会恢复到修改前的配置与热键状态。",
+        "涉及接口或凭据的更改还需要先通过接口测试。",
+        "启用备用接口前，程序会提示可能产生的额外费用。",
+        "所有确认步骤都完成后，新的设置才会真正生效。"
+      ]
+    },
+    {
+      "id": "multiline_07",
+      "group": "multiline",
+      "file": "multiline_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 217,
+      "hyp_chars": 213,
+      "edits": 8,
+      "cer": 0.03686635944700461,
+      "time_ms": 1374.9661999972886,
+      "confidence": 0.94797,
+      "failed": false,
+      "error": "",
+      "ocr_text": "导出配置文件时，请先确认当前没有未保存的修改。\n导出的JSON 文件包含界面设置、热键和场景路由。\n0\n默认情况下不会包含API密钥，适合直接分享给同事。\n如果勾选“包含密钥”，必须输入密码并妥善保管导出文件。\n导入时会显示摘要，包括OCR 接口、备用策略与历史记录开关。\n跨服务商的备用接口需要在本机再次确认后才会启用。\n历史记录保存在独立的DPAPI文件中，不会进入配置包。\n确认应用后，程序会重新注册热键并刷新托盘菜单。",
+      "ocr_lines": [
+        "导出配置文件时，请先确认当前没有未保存的修改。",
+        "导出的JSON 文件包含界面设置、热键和场景路由。",
+        "0",
+        "默认情况下不会包含API密钥，适合直接分享给同事。",
+        "如果勾选“包含密钥”，必须输入密码并妥善保管导出文件。",
+        "导入时会显示摘要，包括OCR 接口、备用策略与历史记录开关。",
+        "跨服务商的备用接口需要在本机再次确认后才会启用。",
+        "历史记录保存在独立的DPAPI文件中，不会进入配置包。",
+        "确认应用后，程序会重新注册热键并刷新托盘菜单。"
+      ]
+    },
+    {
+      "id": "multiline_08",
+      "group": "multiline",
+      "file": "multiline_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 371,
+      "hyp_chars": 371,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1109.2694000035408,
+      "confidence": 0.99793,
+      "failed": false,
+      "error": "",
+      "ocr_text": "Please read the following instructions carefully before using the device.\nKeep the unit away from water, direct sunlight, and strong magnetic fields.\nClean the surface with a soft dry cloth; do not use chemical solvents.\nIf the device becomes unusually hot, stop using it and contact support.\nWarranty coverage excludes damage caused by accidental drops or liquid spills.",
+      "ocr_lines": [
+        "Please read the following instructions carefully before using the device.",
+        "Keep the unit away from water, direct sunlight, and strong magnetic fields.",
+        "Clean the surface with a soft dry cloth; do not use chemical solvents.",
+        "If the device becomes unusually hot, stop using it and contact support.",
+        "Warranty coverage excludes damage caused by accidental drops or liquid spills."
+      ]
+    },
+    {
+      "id": "multiline_09",
+      "group": "multiline",
+      "file": "multiline_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 196,
+      "hyp_chars": 196,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1204.010699999344,
+      "confidence": 0.9996833333333333,
+      "failed": false,
+      "error": "",
+      "ocr_text": "清晨六点，街道上还没有多少行人。\n早点铺子的蒸笼冒着白气，老板正在整理桌椅。\n第一班公交车缓缓进站，车灯照亮了潮湿的路面。\n一位老人提着菜篮走下车，慢慢向菜市场方向走去。\n路口的值班员吹响口哨，示意车辆礼让行人。\n太阳从楼顶后面升起来，天空渐渐变得明亮。\n学生们背着书包经过，讨论着昨天的数学作业。\n公园门口传来音乐声，晨练的人们已经排好了队伍。\n这座城市的一天，就在这样平静的节奏里开始了。",
+      "ocr_lines": [
+        "清晨六点，街道上还没有多少行人。",
+        "早点铺子的蒸笼冒着白气，老板正在整理桌椅。",
+        "第一班公交车缓缓进站，车灯照亮了潮湿的路面。",
+        "一位老人提着菜篮走下车，慢慢向菜市场方向走去。",
+        "路口的值班员吹响口哨，示意车辆礼让行人。",
+        "太阳从楼顶后面升起来，天空渐渐变得明亮。",
+        "学生们背着书包经过，讨论着昨天的数学作业。",
+        "公园门口传来音乐声，晨练的人们已经排好了队伍。",
+        "这座城市的一天，就在这样平静的节奏里开始了。"
+      ]
+    },
+    {
+      "id": "multiline_10",
+      "group": "multiline",
+      "file": "multiline_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference_chars": 350,
+      "hyp_chars": 350,
+      "edits": 0,
+      "cer": 0.0,
+      "time_ms": 1049.0206999966176,
+      "confidence": 0.9953033333333333,
+      "failed": false,
+      "error": "",
+      "ocr_text": "To prepare the evaluation dataset, follow these steps:\n1. Render 10 screenshots for each of the six categories.\n2. Save the exact reference text in reference.json.\n3. Verify that every image matches its reference without clipping.\n4. Run the offline test on a machine with fixed hardware.\n5. Report CER, latency, memory usage, and any failed samples.",
+      "ocr_lines": [
+        "To prepare the evaluation dataset, follow these steps:",
+        "1. Render 10 screenshots for each of the six categories.",
+        "2. Save the exact reference text in reference.json.",
+        "3. Verify that every image matches its reference without clipping.",
+        "4. Run the offline test on a machine with fixed hardware.",
+        "5. Report CER, latency, memory usage, and any failed samples."
+      ]
+    }
+  ]
+}

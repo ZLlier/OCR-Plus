@@ -1,0 +1,1013 @@
+{
+  "schema": "ocrplus-f5a-samples-v1",
+  "created": "2026-12-19",
+  "origin": "synthetic screenshots rendered with Pillow; reference text is the exact rendered source lines; no real user data or secrets",
+  "normalization": "newlines normalized to LF; trailing whitespace stripped per line; case and punctuation preserved",
+  "groups": [
+    "chinese",
+    "english",
+    "mixed",
+    "small",
+    "dark",
+    "multiline"
+  ],
+  "group_counts": {
+    "chinese": 10,
+    "english": 10,
+    "mixed": 10,
+    "small": 10,
+    "dark": 10,
+    "multiline": 10
+  },
+  "samples": [
+    {
+      "id": "chinese_01",
+      "group": "chinese",
+      "file": "chinese_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "项目周报摘要\n本周完成了界面调整、配置迁移与自动化测试。\n下周计划处理历史记录导出问题，并补充异常提示。\n负责人：林晓舟 日期：2026年12月19日",
+      "sha256": "3cdc7ce67e5bb2c18f06ac797840860d8a66a644eb26a10b97011cb0b93e665e",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20,
+        26
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_02",
+      "group": "chinese",
+      "file": "chinese_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "天气提醒\n今日多云转晴，最高气温 12℃，夜间最低 3℃。\n北风三到四级，外出请注意添衣并携带雨具。",
+      "sha256": "a0f9c2308f20aab1774ef7bb83258d7e74d22831aeb9902d9852967c03f287ea",
+      "fonts": [
+        "SimSun"
+      ],
+      "font_sizes_px": [
+        21,
+        27
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_03",
+      "group": "chinese",
+      "file": "chinese_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "城市图书馆新馆于本月正式开放，设有阅览区、自习室和儿童活动空间。\n开放时间为每日九点至二十一点，读者可凭身份证免费办理借阅证。\n馆方提醒，闭馆前半小时停止入馆，请合理安排出行时间。",
+      "sha256": "9a95afb6b607f6c3f002127de07f45d8fd9f0a7005436e32c3406189af805262",
+      "fonts": [
+        "DengXian"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_04",
+      "group": "chinese",
+      "file": "chinese_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "通知与权限\n允许应用在后台运行，并在启动时恢复上次打开的页面。\n关闭后将不再接收消息提醒，直到下次手动打开应用。\n修改此设置不会影响已经保存的本地数据。",
+      "sha256": "aa338b809b249d25fdbfe881187e7dc61084cc32795d5f041f56026b7976c433",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20,
+        26
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_05",
+      "group": "chinese",
+      "file": "chinese_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "张明：下午的评审会改到三点半，会议室还是三楼东侧。\n李悦：收到，我会提前把测试报告发到群里。\n张明：好的，记得附上最新的性能数据，谢谢。",
+      "sha256": "8ee125be292e6bb5f13b5c1856dbdc5eaec0b2166309546fd86f68fe77f9af25",
+      "fonts": [
+        "SimSun"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_06",
+      "group": "chinese",
+      "file": "chinese_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "便携式蓝牙音箱\n支持蓝牙 5.3 连接，内置 4000mAh 电池。\n连续播放约 12 小时，充电时间约 2.5 小时。\n防护等级 IPX5，重量 420 克，提供一年有限保修。",
+      "sha256": "519dd94a24327d279169cecac153f83385cf2f08c026ce2a2047f55cb9937983",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "DengXian"
+      ],
+      "font_sizes_px": [
+        20,
+        26
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_07",
+      "group": "chinese",
+      "file": "chinese_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "保存失败\n无法写入配置文件，请检查目标文件夹是否具有写入权限。\n你可以重试，或选择其他位置保存后再手动导入。",
+      "sha256": "21824b6ea0f1bc19bcb3006e02885fcf3ad0d8e6edc171bf298443c88e708dd3",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        21,
+        27
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_08",
+      "group": "chinese",
+      "file": "chinese_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "清晨的河面浮着一层薄雾，岸边的柳枝在微风里轻轻摆动。\n远处传来几声船笛，码头上的工人开始整理缆绳和木箱。\n太阳升起以后，街道渐渐热闹起来，早点铺子飘出淡淡的热气。",
+      "sha256": "ed30d523342df9558b9d8c0ec2fef6166ea732d2b0ff49b63fba47218c633a4d",
+      "fonts": [
+        "SimSun"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_09",
+      "group": "chinese",
+      "file": "chinese_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "行程安排\n第一天：抵达杭州，入住西湖附近酒店，傍晚自由活动。\n第二天：参观博物馆与灵隐寺，下午乘船游览湖区。\n第三天：早餐后返回，预计中午十二点到达车站。",
+      "sha256": "4c0cf97d6af0de1ae842e39f543171295cf0e7d3f395149d0acdc9a1def70940",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "DengXian"
+      ],
+      "font_sizes_px": [
+        20,
+        26
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "chinese_10",
+      "group": "chinese",
+      "file": "chinese_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "番茄鸡蛋面\n准备两个番茄、三个鸡蛋和适量面条，番茄切块备用。\n热锅倒油炒散鸡蛋盛出，再下番茄翻炒出汁并加水煮开。\n放入面条煮熟，加入炒好的鸡蛋，最后用盐和葱花调味。",
+      "sha256": "60db5e56d326386acb364d764fa1c6c357828b0a57c4cbf6784ee0f47c9f6798",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20,
+        26
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_01",
+      "group": "english",
+      "file": "english_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Weekly Update\nThe new settings page is ready for review.\nPlease verify the keyboard shortcuts and export flow.\nSend feedback by Friday so we can plan the next release.",
+      "sha256": "c2780264365282243c76e13e9ca8a37c9da6eda3f1be5fb7fbb8348a042f4c1c",
+      "fonts": [
+        "Segoe UI Bold",
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        21,
+        28
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_02",
+      "group": "english",
+      "file": "english_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Your backup finished successfully at 09:42 UTC.\n12 files were updated and 0 conflicts were found.\nOpen the activity log to inspect each processed document.",
+      "sha256": "9de814f4178bffa3b2e3a9ed66ae6ec9ae92b422dfcfef3eb3711073c5e0598c",
+      "fonts": [
+        "Arial"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_03",
+      "group": "english",
+      "file": "english_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Connection Problem\nConnection timed out while contacting the update service.\nCheck your network connection and try again in a few minutes.\nYour existing settings have not been changed.",
+      "sha256": "a1c6ff2adc43f056b38d7a93a6eda7887d05de1c18ae669a360cae94522f8625",
+      "fonts": [
+        "Calibri Bold",
+        "Calibri"
+      ],
+      "font_sizes_px": [
+        22,
+        28
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_04",
+      "group": "english",
+      "file": "english_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Remote teams often rely on short written updates to stay aligned.\nA clear summary should mention decisions, open questions, and next steps.\nKeeping each note concise makes it easier for others to respond.",
+      "sha256": "b290843598981915b6d53e3637b6eaec07738d1adb81bd3e6f8326974c37f13c",
+      "fonts": [
+        "Georgia"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_05",
+      "group": "english",
+      "file": "english_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Order #A-2048 has been shipped via standard delivery.\nEstimated arrival: December 21, between 10:00 and 14:00.\nYou can track the parcel from the Orders page at any time.",
+      "sha256": "89760a6799b349ff355943e0c12ed5543af7a7275a6a16f1afaca84ae5f553c3",
+      "fonts": [
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_06",
+      "group": "english",
+      "file": "english_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Password Reminder\nUse a unique passphrase for every account you create.\nNever share verification codes with anyone, even support staff.\nEnable two-factor authentication whenever the service offers it.",
+      "sha256": "68a87ceee1a4df4ff2d5ad8012eae6e8b21cac154271c9ae678ecb8e2e420d46",
+      "fonts": [
+        "Arial Bold",
+        "Arial"
+      ],
+      "font_sizes_px": [
+        20,
+        27
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_07",
+      "group": "english",
+      "file": "english_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Light rain is expected across the coast tomorrow morning.\nWinds will remain gentle, with a high of 18 degrees Celsius.\nDrivers should allow extra time for the morning commute.",
+      "sha256": "398ccfa93850053eb8fb994cc72f9fb2627827cf0bb48854a50194275ac2e20a",
+      "fonts": [
+        "Calibri"
+      ],
+      "font_sizes_px": [
+        22
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_08",
+      "group": "english",
+      "file": "english_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Exporting Settings\nTo export a configuration, open Settings and choose Export.\nSelect whether credentials should be included, then enter a password.\nThe resulting file can be imported on another computer.",
+      "sha256": "35063c7e8c0a942e0e3e7d4426663901af557cec789ce612b8ad50628a9e1541",
+      "fonts": [
+        "Segoe UI Bold",
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        20,
+        27
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_09",
+      "group": "english",
+      "file": "english_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Design Review Notes\nThe layout should keep actions close to the content they affect.\nAvoid placing important controls below long scrollable regions.\nWe will test the updated dialog at 100% and 150% scaling.",
+      "sha256": "f7e0a3b1d4f5fed5879741b65c96bfec63171fa490324dbcd0bcf57688ecfa20",
+      "fonts": [
+        "Georgia Bold",
+        "Georgia"
+      ],
+      "font_sizes_px": [
+        20,
+        27
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "english_10",
+      "group": "english",
+      "file": "english_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Ocean currents move heat from the tropics toward the poles.\nChanges in water temperature can influence weather patterns far inland.\nScientists use drifting sensors to collect long-term measurements.",
+      "sha256": "173878c45e64a24d5dcc501679ca9fc80f5737ff85c041356a1d9513468f9bcb",
+      "fonts": [
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_01",
+      "group": "mixed",
+      "file": "mixed_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "按 Ctrl+Enter 复制当前内容并关闭窗口。\n需要重新识别时，点击 Repeat 按钮或使用快捷键。",
+      "sha256": "2c2e551498b1a2ec0615b3b5990b4e484e406f0f1d63bc734bd0837bd7f51938",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_02",
+      "group": "mixed",
+      "file": "mixed_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "OCR 设置\n默认引擎：PaddleOCR PP-OCRv6（ONNX Runtime CPU）\n输出格式：纯文本 UTF-8，保留标点与大小写。\n离线模式下不会上传图片到云端服务。",
+      "sha256": "b50663175be8423443d46379d01be68b6df3965fe5021b879dde557a2076769f",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20,
+        26
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_03",
+      "group": "mixed",
+      "file": "mixed_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "打开 config.json 后，将 EnableHistory 设置为 true。\n保存文件并重启 OCRPlus.exe，修改即可生效。",
+      "sha256": "55910a432467ff5eefbd4853ae92f557158c64991dc1c5ef1e01100cc3efe46d",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_04",
+      "group": "mixed",
+      "file": "mixed_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "今天的 stand-up 会议改到 10:30，会议链接已更新。\n请提前查看 Jira 看板上的 task 列表并更新进度。",
+      "sha256": "ba2efb0bc95c58057f4d4f8d91749dadf8358bfccb31b5f07ce172f4ddc64f04",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_05",
+      "group": "mixed",
+      "file": "mixed_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "This update adds undo support (Ctrl+Z) for merged lines.\n新增“撤销合并”按钮，可恢复合并前的换行。",
+      "sha256": "f1af5f3832539fe4243b361d9317da2b27955266abd1245a18b5f945358bb798",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_06",
+      "group": "mixed",
+      "file": "mixed_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "调用 OcrService.StartAsync 时传入 PNG 字节与场景路由。\n若主接口返回额度错误，最多切换一次 fallback。",
+      "sha256": "26d08cb2c74d448b6e24566bde29d895f9930f996ce124b890140c008f3fe35f",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_07",
+      "group": "mixed",
+      "file": "mixed_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Version 1.5.0 已修复窗口高度不足导致的按钮裁切。\n请在 Settings → About 中查看完整更新日志。",
+      "sha256": "180fd8c5deeb0f40f432feba362a2e77177f50dbd1da35a266c5653b7972ba14",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_08",
+      "group": "mixed",
+      "file": "mixed_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "API 请求失败（HTTP 429）：请稍后重试或检查配额。\n错误码 RateLimitExceeded 不会触发备用接口切换。",
+      "sha256": "d3ba23a9ac388e1a70680bdb751fcbbd5d9f637c9a2735382592d15a0a56eed6",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_09",
+      "group": "mixed",
+      "file": "mixed_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "打开 README.md，搜索“离线 OCR”章节并阅读说明。\n示例命令：dotnet build OCRPlus.sln -c Release",
+      "sha256": "5aa53120d7d5a988d0c1702696c6a41581805b7fcf91326430611124b8a0e117",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "mixed_10",
+      "group": "mixed",
+      "file": "mixed_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "邮箱里收到一封主题为 Project Plan 的会议邀请。\n请确认附件中的 budget_v2.xlsx 是否为最新版本。",
+      "sha256": "26d3fe0464511c96d13eb3dd703ba199dc7614f2654a52a10a56ac82300114af",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        21
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_01",
+      "group": "small",
+      "file": "small_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "常规设置\n启动时恢复上次会话，并在后台保持托盘图标可见。\n保存历史记录前请确认存储位置具有写入权限。\n自动复制功能默认开启，可在高级选项中单独关闭。\n更改语言或主题后，部分界面需要重新打开才能生效。",
+      "sha256": "e28def896ba5fcb07198961a4283aa4f9387ae35b3fb90a6ebf7e6321ff0b029",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        12,
+        14
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_02",
+      "group": "small",
+      "file": "small_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "隐私与数据\n诊断日志默认关闭，开启后仅记录操作类型、耗时和错误码。\n日志不会包含识别文本、原文、译文或 API 密钥。\n历史记录使用 Windows DPAPI 加密，仅当前用户可解密。\n清空历史记录会同时删除临时文件与备份文件。",
+      "sha256": "9f6fc91e37e8c7a9de5247cd489a211feda851e706b9edf60c3a3d702fee0c77",
+      "fonts": [
+        "Microsoft YaHei Bold",
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        11,
+        13
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_03",
+      "group": "small",
+      "file": "small_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "快捷键冲突时，保存操作会失败并恢复之前的注册状态。\n留空某个热键输入框即可禁用对应动作，不影响托盘入口。\n修改热键后无需重启程序，新的组合键会立即生效。",
+      "sha256": "9f3e1f5022d9bd79adc4256c3bf9fbade98bb32396ac5c9e63bdcec2331dee1d",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        12
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_04",
+      "group": "small",
+      "file": "small_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "更新检查：当前版本已是最新，无需下载额外组件。\n上次检查时间：2026-12-19 09:30，检查结果：正常。\n如需手动安装，请先退出正在运行的程序再替换可执行文件。\n配置文件位于程序目录，迁移时请连同加密数据一并备份。",
+      "sha256": "ecc8c910da4cf2cdc9b6a20241a61bdf4a7fba8151512f5aaeca1ac3f939f6ce",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        11
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_05",
+      "group": "small",
+      "file": "small_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "无法连接翻译服务，请确认网络状态后重试当前请求。\n原文已经保留在窗口中，你可以复制原文或稍后重新翻译。\n翻译失败不会影响已完成的 OCR 结果，也不会重复写入历史。",
+      "sha256": "1233c012e8090a31ed092baf8b8c0e5c25d3026ef893b24a20d890bcb54a551a",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        12
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_06",
+      "group": "small",
+      "file": "small_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "接口名称：百度通用文字识别（标准版） 状态：可用\n平均耗时：842 毫秒 最近调用：今天 09:28:16\n本月已用：126 次 剩余额度请以服务商控制台为准",
+      "sha256": "300127ff69b8107f9ebf7a73e9354d2cac9856c3ddb0b40d821831542ec6dd43",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        11
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_07",
+      "group": "small",
+      "file": "small_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "第一次使用请先在设置中填写服务商凭据并完成接口测试。\n测试通过之前无法保存新的默认接口或场景接口配置。\n测试仅验证所选产品，不会自动触发备用接口或识别请求。",
+      "sha256": "8f4788dfa4c270470080bd4e30c264258d025ab9cebbb53082d8e2f0c85e1f1c",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        13
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_08",
+      "group": "small",
+      "file": "small_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "截图后会先隐藏本程序的结果窗、翻译窗和进度窗。\n等待窗口合成刷新完成，再抓取当前屏幕区域的内容。\n如果显示器布局或缩放发生变化，需要重新框选识别区域。",
+      "sha256": "7a59504fd5712753cac85dabef4b4ee6dd26e8f0d48e8e87dbea703ce1b9391a",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        11
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_09",
+      "group": "small",
+      "file": "small_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "进度提示在识别超过三百毫秒后出现，完成时会自动消失。\n耗时超过两秒时显示当前产品与已用时间，并允许取消。\n重试会复用内存中的图片，取消后不会显示迟到的结果。",
+      "sha256": "0245719b9ddec13dc903c096d8bcae9ff74dba0c85e84ed7d867213250958b52",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        12
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "small_10",
+      "group": "small",
+      "file": "small_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "导出配置时可选择是否包含 API 密钥，包含密钥必须设置密码。\n导入配置会提示将要应用的选项，确认后才会替换当前设置。\n历史记录数据不会进入导出包，也不会写入诊断日志文件。",
+      "sha256": "f2efc56fb88362ebae606bfbd56d2a87aa727d51992288a21d5d4e6afed50edb",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        12
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "dark_01",
+      "group": "dark",
+      "file": "dark_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Build completed successfully in 4.2s\n0 errors, 2 warnings, 148 tests passed\nArtifacts written to output/release/win-x64",
+      "sha256": "9faef2cfc407f6cda5a95d6f8883cec4068e449c6dc6fd1dc073acf4fa1d8a1a",
+      "fonts": [
+        "Consolas"
+      ],
+      "font_sizes_px": [
+        18
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_02",
+      "group": "dark",
+      "file": "dark_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "终端会话已连接到本地服务。\n正在加载模型：PP-OCRv6_det_small.onnx\n加载完成，开始处理待识别的截图。",
+      "sha256": "a54ea908e362a43fe0d7b4d59996e1874b3a5907799a03624f79865609254be6",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_03",
+      "group": "dark",
+      "file": "dark_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "陈默：今晚的版本已经打包，麻烦帮忙做一次回归。\n王宁：好的，我先检查设置页和历史记录的交互。\n陈默：重点看一下关闭历史时的提示，以及重启后的数据。",
+      "sha256": "baa576c82c1a8b3999d0af1f4e93a5e7153e27f8a88134d18111df664db1443d",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_04",
+      "group": "dark",
+      "file": "dark_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "const timeout = 15000;\nif (!request.IsCurrent(id)) return;\nlogger.Info(\"ocr done\", elapsedMs);",
+      "sha256": "c1f3294681f0a28a83c2fd6ab834bd05196bb5b942ec380856f4ccf24af0dd76",
+      "fonts": [
+        "Consolas"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_05",
+      "group": "dark",
+      "file": "dark_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Settings saved. 正在重新注册全局热键……\nHotkey F4 registered successfully.\nHotkey Shift+F4 registered successfully.",
+      "sha256": "f145c341a81910b4a28a79e65da7132dfcfa735b3c09f811dbc96c7ac6ef4b65",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_06",
+      "group": "dark",
+      "file": "dark_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "网络已断开，离线识别模式已启用。\n图片只在本机处理，不会上传到云端。\n本地模型版本：PP-OCRv6 small（Apache-2.0）",
+      "sha256": "ea401f9e0cbcc4995d42409926fbcb6307d5d22e515bee6522de95ce50c1eef6",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_07",
+      "group": "dark",
+      "file": "dark_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Connection lost. Retrying in 5 seconds...\nAttempt 2 of 5 failed: host unreachable.\nCached data will be used until the network returns.",
+      "sha256": "afc42a303271e18a7fd97e973513d74c7ff6fa65c146b5ddbb0b9921b59d1504",
+      "fonts": [
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_08",
+      "group": "dark",
+      "file": "dark_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "下载完成：60 张样本已保存到本地目录。\n正在计算字符错误率并汇总延迟数据。\n评估结果将写入 docs/offline-ocr-evaluation.md。",
+      "sha256": "b992028c965dbd0fef15a390e520a175d58e35735efd21c07934f7ac16d9a735",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_09",
+      "group": "dark",
+      "file": "dark_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "$ python evaluate.py --samples docs/offline-ocr-samples\nloaded 60 samples\nwarmup done, starting benchmark...",
+      "sha256": "ee7ff385dbfa070f0e5fe2ab32e535ba7fea292118d2d770cc88413a39f59d28",
+      "fonts": [
+        "Consolas"
+      ],
+      "font_sizes_px": [
+        18
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "dark_10",
+      "group": "dark",
+      "file": "dark_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "提醒：你有 3 条未读消息（2 条来自项目组）。\nProject Alpha 的截止日期调整为 12 月 24 日。\n请在本周内完成 review 并回复确认。",
+      "sha256": "59e580464531090ddc7335d3c0f7c1fef9584849cf93e54b9e75f7fcd984036a",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "dark"
+    },
+    {
+      "id": "multiline_01",
+      "group": "multiline",
+      "file": "multiline_01.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "在远程协作中，清晰的文字记录能够减少重复沟通。\n每次讨论结束后，最好把结论、负责人和完成时间写下来。\n如果任务发生变化，应及时更新文档并通知相关成员。\n对于尚未确定的问题，可以单独列出并标注需要谁来确认。\n简短而具体的描述通常比长篇说明更容易执行。\n坚持记录几周之后，团队就能积累一份可靠的决策档案。",
+      "sha256": "2113eb2459d2e9d51a8b2780ba9ed7be5c6c05d3bcfd9ebf4af71edcbc8908bb",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_02",
+      "group": "multiline",
+      "file": "multiline_02.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Good documentation explains not only what the software does, but also why.\nWhen a decision is written down, future readers can understand the trade-offs.\nShort paragraphs and consistent headings make long pages easier to scan.\nExamples should be realistic, minimal, and safe to share with other people.\nIf a document becomes outdated, update it or mark the missing details clearly.\nClear writing saves time for both the authors and the people who follow them.",
+      "sha256": "4c7f7b62caba4c7e2b0a13cecd69d5fb836f391589e3b62ec9ba1267d0f97779",
+      "fonts": [
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_03",
+      "group": "multiline",
+      "file": "multiline_03.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "离线 OCR 验证需要固定样本、参考文本和可重复的测量脚本。\n样本应覆盖中文、英文、中英混排、小字号、深色界面和多行文本。\n每个分组至少准备 10 张图片，并记录生成方式与校验信息。\n测试前先预热模型，再统计 P50、P95、峰值内存和组件体积。\n字符错误率按编辑距离总和除以参考字符总数计算。\n如果指标没有达标，应在报告中说明原因并提出下一轮验证方案。",
+      "sha256": "0f4174af5e2b10f90207608e8a318675bb76297c211d02d432ca894fa70a7fed",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_04",
+      "group": "multiline",
+      "file": "multiline_04.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "周六上午，社区中心将举办旧书交换活动。\n居民可以携带保存完好的书籍到一楼大厅登记。\n每本参加交换的书都会获得一张编号卡片。\n活动开始后，大家可凭卡片挑选自己感兴趣的图书。\n现场还设置了阅读角，供家长和孩子一起休息。\n请勿携带杂志、练习册或严重破损的图书入场。\n活动时间为九点至十二点，无需提前报名。\n结束后剩余书籍将统一捐赠给社区图书室。",
+      "sha256": "982b1f7bb5b44103e6f8e2cdef9c17caa54cd8d23b6d6fe8f866191ec623afc8",
+      "fonts": [
+        "SimSun"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_05",
+      "group": "multiline",
+      "file": "multiline_05.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "The library will extend its opening hours during the exam period.\nFrom next Monday, the reading rooms will stay open until midnight.\nStudents must bring their ID cards to enter after 10 p.m.\nGroup study rooms can be reserved online up to three days in advance.\nFood and drinks are allowed only in the lounge on the ground floor.\nLibrary staff ask visitors to keep phone calls short and quiet.\nRegular opening hours will resume at the end of the month.",
+      "sha256": "fa127f548066ef63bc7d176a7ef665ac072da02aa501dae7fc52c96fcbe5bc8d",
+      "fonts": [
+        "Arial"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_06",
+      "group": "multiline",
+      "file": "multiline_06.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "设置页中的每个选项都会在保存前进行校验。\n如果热键已被其他程序占用，界面会显示具体原因。\n用户可以修改组合键，也可以清空输入框来禁用该功能。\n保存失败时，程序会恢复到修改前的配置与热键状态。\n涉及接口或凭据的更改还需要先通过接口测试。\n启用备用接口前，程序会提示可能产生的额外费用。\n所有确认步骤都完成后，新的设置才会真正生效。",
+      "sha256": "af9c72dc43ee25db4b3e7664aae5af749409534a4f754411c0440022f44294ad",
+      "fonts": [
+        "DengXian"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_07",
+      "group": "multiline",
+      "file": "multiline_07.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "导出配置文件时，请先确认当前没有未保存的修改。\n导出的 JSON 文件包含界面设置、热键和场景路由。\n默认情况下不会包含 API 密钥，适合直接分享给同事。\n如果勾选“包含密钥”，必须输入密码并妥善保管导出文件。\n导入时会显示摘要，包括 OCR 接口、备用策略与历史记录开关。\n跨服务商的备用接口需要在本机再次确认后才会启用。\n历史记录保存在独立的 DPAPI 文件中，不会进入配置包。\n确认应用后，程序会重新注册热键并刷新托盘菜单。",
+      "sha256": "75d8ace2b79a501799947020d20486bc18f571f5465cde1d550ba05abbee17d3",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_08",
+      "group": "multiline",
+      "file": "multiline_08.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "Please read the following instructions carefully before using the device.\nKeep the unit away from water, direct sunlight, and strong magnetic fields.\nClean the surface with a soft dry cloth; do not use chemical solvents.\nIf the device becomes unusually hot, stop using it and contact support.\nWarranty coverage excludes damage caused by accidental drops or liquid spills.",
+      "sha256": "29900348e3595d36283f7879485889c1b4fa2ddb327acbedb83f80f4090f492f",
+      "fonts": [
+        "Calibri"
+      ],
+      "font_sizes_px": [
+        20
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_09",
+      "group": "multiline",
+      "file": "multiline_09.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "清晨六点，街道上还没有多少行人。\n早点铺子的蒸笼冒着白气，老板正在整理桌椅。\n第一班公交车缓缓进站，车灯照亮了潮湿的路面。\n一位老人提着菜篮走下车，慢慢向菜市场方向走去。\n路口的值班员吹响口哨，示意车辆礼让行人。\n太阳从楼顶后面升起来，天空渐渐变得明亮。\n学生们背着书包经过，讨论着昨天的数学作业。\n公园门口传来音乐声，晨练的人们已经排好了队伍。\n这座城市的一天，就在这样平静的节奏里开始了。",
+      "sha256": "98fc2a941d2c11a3fbf4cb8c34d82402b16ecf9b7d4c2c86289256024d8c2ffd",
+      "fonts": [
+        "Microsoft YaHei"
+      ],
+      "font_sizes_px": [
+        18
+      ],
+      "theme": "light"
+    },
+    {
+      "id": "multiline_10",
+      "group": "multiline",
+      "file": "multiline_10.png",
+      "width": 1920,
+      "height": 1080,
+      "reference": "To prepare the evaluation dataset, follow these steps:\n1. Render 10 screenshots for each of the six categories.\n2. Save the exact reference text in reference.json.\n3. Verify that every image matches its reference without clipping.\n4. Run the offline test on a machine with fixed hardware.\n5. Report CER, latency, memory usage, and any failed samples.",
+      "sha256": "36d68f5e090835fe4ace4f7def7016e769a7c3c80e66b47e8d46687db313f136",
+      "fonts": [
+        "Segoe UI"
+      ],
+      "font_sizes_px": [
+        19
+      ],
+      "theme": "light"
+    }
+  ]
+}
