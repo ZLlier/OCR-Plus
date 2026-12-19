@@ -1,4 +1,5 @@
 using System.Windows;
+using OCRPlus.Services;
 
 namespace OCRPlus.Windows;
 
@@ -24,6 +25,7 @@ public partial class PasswordDialog : Window
         if (requireConfirm) ConfirmPanel.Visibility = Visibility.Visible;
         Loaded += (_, _) =>
         {
+            ThemeManager.ApplyWindowChrome(this);
             PasswordBox.Focus();
             PasswordBox.SelectAll();
         };

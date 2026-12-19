@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using OCRPlus.Services;
 
 namespace OCRPlus.Windows;
 
@@ -12,6 +13,7 @@ public partial class FirstRunWindow : Window
     {
         InitializeComponent();
         _controller = controller;
+        Loaded += (_, _) => ThemeManager.ApplyWindowChrome(this);
     }
 
     private void OpenBaiduOcr_Click(object sender, RoutedEventArgs e) =>

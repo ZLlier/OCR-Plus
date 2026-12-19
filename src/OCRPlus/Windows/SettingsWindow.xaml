@@ -37,7 +37,6 @@
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                     <TextBlock Text="OCR 识别" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
                     <TextBlock Text="凭证与接口" FontSize="10.5" Foreground="{DynamicResource TextMuted}" Margin="6,1,0,0"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="ocr" Click="OpenHelp_Click" ToolTip="OCR 产品、计费与测试说明"/>
                 </StackPanel>
                 <DockPanel Margin="0,3,0,0">
                     <TextBlock Text="服务商" Width="112" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"/>
@@ -82,8 +81,6 @@
                         <Button x:Name="UninstallOfflineComponentBtn" Content="卸载组件" Style="{StaticResource FlatButton}"
                                 Height="28" Padding="10,3" Margin="8,0,0,0" Click="UninstallOfflineComponent_Click"
                                 ToolTip="删除 offline-ocr 组件文件夹（模型/运行库/许可）；基础版仍可使用"/>
-                        <Button Content="说明" Style="{StaticResource LinkButton}" Margin="6,0,0,0" Tag="local"
-                                Click="OpenHelp_Click"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -126,8 +123,6 @@
                 <Border Height="1" Background="{DynamicResource BorderSoft}" Margin="0,9,0,7"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                     <TextBlock Text="场景与备用接口" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="fallback" Click="OpenHelp_Click"
-                            ToolTip="场景接口、备用规则与允许错误码说明"/>
                 </StackPanel>
                 <DockPanel Margin="0,4,0,0">
                     <TextBlock Text="截图接口" Width="112" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
@@ -153,9 +148,6 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                     <TextBlock Text="翻译" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
-                    <TextBlock Text="服务商与本地 OCR 翻译确认" FontSize="10.5" Foreground="{DynamicResource TextMuted}" Margin="6,1,0,0"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="translation" Click="OpenHelp_Click"
-                            ToolTip="翻译服务商与本地 OCR 翻译确认说明"/>
                 </StackPanel>
                 <DockPanel>
                     <TextBlock Text="服务商" Width="112" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"/>
@@ -194,8 +186,6 @@
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <CheckBox x:Name="ConfirmLocalTranslationCb"
                               Content="本地 OCR 结果翻译前提示目标服务商并确认" FontSize="12"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="translation" Click="OpenHelp_Click"
-                            ToolTip="默认开启：每次弹窗确认；关闭后直接发送原文到当前翻译服务商"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -205,9 +195,6 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                     <TextBlock Text="热键" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
-                    <TextBlock Text="点击输入框后按组合键，留空 = 禁用" FontSize="10.5" Foreground="{DynamicResource TextMuted}" Margin="6,1,0,0"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="hotkeys" Click="OpenHelp_Click"
-                            ToolTip="热键与冲突校验说明"/>
                 </StackPanel>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -248,27 +235,21 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                     <TextBlock Text="常规" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="general" Click="OpenHelp_Click"
-                            ToolTip="常规选项说明"/>
                 </StackPanel>
                 <DockPanel Margin="0,0,0,6">
                     <TextBlock Text="外观" Width="60" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextPrimary}"/>
                     <ComboBox x:Name="ThemeCb" Width="208" HorizontalAlignment="Left" SelectionChanged="ThemeCb_SelectionChanged"
                               ToolTip="浅色 / 深色 / 跟随系统（Windows 深色模式）"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="theme" Click="OpenHelp_Click"
-                            ToolTip="外观主题说明"/>
                 </DockPanel>
-                <CheckBox x:Name="AutoCopyCb" Content="识别后自动复制到剪贴板（不弹结果窗）" FontSize="12" Margin="0,3,0,3"/>
-                <CheckBox x:Name="ShowProgressHintCb" Content="显示识别进度提示（超过 300ms 延迟出现，可取消/重试）" FontSize="12" Margin="0,3,0,3"/>
+                <CheckBox x:Name="AutoCopyCb" Content="识别后自动复制到剪贴板" FontSize="12" Margin="0,3,0,3"/>
+                <CheckBox x:Name="ShowProgressHintCb" Content="显示识别进度提示" FontSize="12" Margin="0,3,0,3"/>
                 <DockPanel Margin="0,3,0,3">
                     <Button x:Name="ClearHistoryBtn" DockPanel.Dock="Right" Content="清空历史记录…" Style="{StaticResource FlatButton}"
                             Click="ClearHistory_Click" Height="26" Padding="9,2" FontSize="11.5"/>
-                    <CheckBox x:Name="EnableHistoryCb" Content="保存 OCR 历史记录（仅成功原文，最多 50 条，本机 DPAPI 加密）"
+                    <CheckBox x:Name="EnableHistoryCb" Content="保存 OCR 历史记录"
                               FontSize="12" Checked="HistoryCb_Changed" Unchecked="HistoryCb_Changed"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="history" Click="OpenHelp_Click"
-                            ToolTip="历史记录保存内容、上限与清理规则"/>
                 </DockPanel>
-                <CheckBox x:Name="AutoStartCb" Content="开机自启动（写入当前用户启动项）" FontSize="12" Margin="0,3,0,0"/>
+                <CheckBox x:Name="AutoStartCb" Content="开机自启动" FontSize="12" Margin="0,3,0,0"/>
             </StackPanel>
         </Border>
 
@@ -277,13 +258,6 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                     <TextBlock Text="数据与关于" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="data" Click="OpenHelp_Click"
-                            ToolTip="配置导出/导入、备份与迁移说明"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                    <TextBlock Text="导出默认不含密钥；包含密钥需设置密码；不自动备份，请手动导出。"
-                               FontSize="11" Foreground="{DynamicResource TextMuted}"/>
-                    <Button Style="{StaticResource HelpDotButton}" Content="?" Tag="data" Click="OpenHelp_Click"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Button Content="导出配置…" Style="{StaticResource FlatButton}" Click="ExportConfig_Click" Height="28"/>
@@ -299,11 +273,14 @@
         </Border>
 
         <!-- ========== 操作 ========== -->
-        <DockPanel Margin="0,4,0,0">
-            <Button DockPanel.Dock="Left" Content="恢复默认" Style="{StaticResource FlatButton}" Click="Reset_Click" Height="32"/>
-            <Button DockPanel.Dock="Right" Content="保存并应用" Style="{StaticResource PrimaryButton}" Height="32" Padding="20,4" Click="Save_Click"/>
-            <Button DockPanel.Dock="Right" Content="取消" Style="{StaticResource FlatButton}" Margin="0,0,8,0" Click="Cancel_Click" Height="32" Padding="14,4"/>
-        </DockPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+            <Button Content="恢复默认" Style="{StaticResource FlatButton}" Click="Reset_Click"
+                    Height="32" MinWidth="88" Padding="14,0" VerticalAlignment="Center"/>
+            <Button Content="取消" Style="{StaticResource FlatButton}" Click="Cancel_Click"
+                    Height="32" MinWidth="76" Padding="14,0" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <Button Content="保存并应用" Style="{StaticResource PrimaryButton}" Click="Save_Click"
+                    Height="32" MinWidth="108" Padding="16,0" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
     </StackPanel>
     </ScrollViewer>
         </Grid>

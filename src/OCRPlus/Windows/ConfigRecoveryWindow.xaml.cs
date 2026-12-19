@@ -22,6 +22,7 @@ public partial class ConfigRecoveryWindow : Window
     public ConfigRecoveryWindow(ConfigLoadResult load, IReadOnlyList<RecoveryCandidate> candidates)
     {
         InitializeComponent();
+        Loaded += (_, _) => ThemeManager.ApplyWindowChrome(this);
 
         StatusText.Text = load.Status switch
         {
@@ -48,33 +49,36 @@ public partial class ConfigRecoveryWindow : Window
     private UIElement BuildCandidateRow(RecoveryCandidate candidate)
     {
         var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-        panel.Children.Add(new TextBlock
+        var sourceText = new TextBlock
         {
             Text = $"来源：{candidate.SourceKind}",
             FontWeight = FontWeights.SemiBold,
             FontSize = 12,
-        });
-        panel.Children.Add(new TextBlock
+        };
+        ThemeManager.SetForeground(sourceText, "TextPrimary");
+        panel.Children.Add(sourceText);
+        var pathText = new TextBlock
         {
             Text = $"路径：{candidate.Path}（修改时间 {candidate.LastWriteTime:yyyy-MM-dd HH:mm:ss}）",
             FontSize = 11,
-            Foreground = System.Windows.Media.Brushes.Gray,
             TextWrapping = TextWrapping.Wrap,
-        });
-        panel.Children.Add(new TextBlock
+        };
+        ThemeManager.SetForeground(pathText, "TextMuted");
+        panel.Children.Add(pathText);
+        var summaryText = new TextBlock
         {
             Text = "内容摘要：" + DescribeConfig(candidate.Config),
             FontSize = 11,
-            Foreground = System.Windows.Media.Brushes.Gray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 6),
-        });
+        };
+        ThemeManager.SetForeground(summaryText, "TextMuted");
+        panel.Children.Add(summaryText);
 
         var btn = new Button
         {
             Content = $"从此来源恢复（{candidate.SourceKind}）",
             Style = (Style)FindResource("FlatButton"),
-            Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEE, 0xEE, 0xEE)),
             Height = 30,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
         };

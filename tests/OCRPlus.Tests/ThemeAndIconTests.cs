@@ -61,14 +61,18 @@ public class ThemeAndIconTests : IDisposable
             ThemeManager.Apply(ThemeManager.Dark);
             var darkBg = ((SolidColorBrush)Application.Current.Resources["AppBg"]).Color;
             Assert.Equal(Color.FromRgb(0x0F, 0x17, 0x2A), darkBg);
+            var darkPrimary = ((SolidColorBrush)Application.Current.Resources["PrimaryBg"]).Color;
+            Assert.Equal(Color.FromRgb(0x3B, 0x6C, 0xCB), darkPrimary);
             Assert.True(ThemeManager.IsDark);
 
             ThemeManager.Apply(ThemeManager.Light);
             var lightBg = ((SolidColorBrush)Application.Current.Resources["AppBg"]).Color;
-            Assert.Equal(Color.FromRgb(0xF7, 0xF9, 0xFC), lightBg);
+            Assert.Equal(Color.FromRgb(0xF5, 0xF7, 0xFB), lightBg);
+            var lightMuted = ((SolidColorBrush)Application.Current.Resources["TextMuted"]).Color;
+            Assert.Equal(Color.FromRgb(0x5F, 0x6E, 0x82), lightMuted);
             Assert.False(ThemeManager.IsDark);
 
-            foreach (var key in new[] { "PanelBg", "PanelBg2", "HeaderBg", "Border", "TextPrimary", "TextSecondary", "TextMuted", "Accent", "AccentSoft", "ButtonBg", "InputBg", "Success", "Danger", "Warning" })
+            foreach (var key in new[] { "PanelBg", "PanelBg2", "HeaderBg", "Border", "TextPrimary", "TextSecondary", "TextMuted", "Accent", "AccentSoft", "PrimaryBg", "PrimaryHover", "PrimaryText", "ButtonBg", "InputBg", "Success", "Danger", "Warning", "ScrollThumb", "ScrollThumbHover" })
             {
                 Assert.True(Application.Current.Resources.Contains(key), "缺少主题资源：" + key);
             }

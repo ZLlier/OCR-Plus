@@ -3,29 +3,31 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="欢迎使用 OCR+" Width="600" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
-        Background="#FBFCFE" ShowInTaskbar="True">
+        Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}" ShowInTaskbar="True">
     <StackPanel Margin="28,24">
-        <TextBlock Text="欢迎使用 OCR+" FontSize="22" FontWeight="Bold"/>
+        <TextBlock Text="欢迎使用 OCR+" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
         <TextBlock Text="屏幕文字识别 + 划词翻译，轻量常驻托盘。按下 F4 即可框选屏幕识别文字。"
-                   Foreground="#666" Margin="0,6,0,18" TextWrapping="Wrap"/>
+                   Foreground="{DynamicResource TextSecondary}" Margin="0,6,0,18" TextWrapping="Wrap"/>
 
-        <TextBlock Text="第一步：申请免费接口 Key（约 5 分钟）" FontWeight="SemiBold" FontSize="14"/>
+        <TextBlock Text="第一步：申请免费接口 Key（约 5 分钟）" FontWeight="SemiBold" FontSize="14"
+                   Foreground="{DynamicResource TextPrimary}"/>
         <TextBlock Text="OCR 与翻译依赖第三方云接口。点击下方按钮直达申请页面，拿到 Key 后到设置中填写。"
-                   Foreground="#666" FontSize="12" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                   Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,4,0,10" TextWrapping="Wrap"/>
         <UniformGrid Columns="2" Margin="0,0,0,4">
-            <Button Content="① 百度 OCR 申请页" Style="{StaticResource FlatButton}" Background="#EEE" Height="38"
+            <Button Content="① 百度 OCR 申请页" Style="{StaticResource FlatButton}" Height="38"
                     Margin="0,0,6,6" Click="OpenBaiduOcr_Click"/>
-            <Button Content="② 腾讯云 OCR 申请页" Style="{StaticResource FlatButton}" Background="#EEE" Height="38"
+            <Button Content="② 腾讯云 OCR 申请页" Style="{StaticResource FlatButton}" Height="38"
                     Margin="6,0,0,6" Click="OpenTencentOcr_Click"/>
-            <Button Content="③ 百度翻译申请页" Style="{StaticResource FlatButton}" Background="#EEE" Height="38"
+            <Button Content="③ 百度翻译申请页" Style="{StaticResource FlatButton}" Height="38"
                     Margin="0,6,6,0" Click="OpenBaiduTranslate_Click"/>
-            <Button Content="④ 腾讯云翻译申请页" Style="{StaticResource FlatButton}" Background="#EEE" Height="38"
+            <Button Content="④ 腾讯云翻译申请页" Style="{StaticResource FlatButton}" Height="38"
                     Margin="6,6,0,0" Click="OpenTencentTranslate_Click"/>
         </UniformGrid>
 
-        <TextBlock Text="第二步：填写 Key 并测试" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,0"/>
+        <TextBlock Text="第二步：填写 Key 并测试" FontWeight="SemiBold" FontSize="14" Margin="0,18,0,0"
+                   Foreground="{DynamicResource TextPrimary}"/>
         <TextBlock Text="把申请到的 Key 填入设置页，OCR 选择服务商与产品后，可先点「验证凭据」检查 Key；再点「测试此接口」（可能计费）测试通过后保存。"
-                   Foreground="#666" FontSize="12" Margin="0,4,0,12" TextWrapping="Wrap"/>
+                   Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,4,0,12" TextWrapping="Wrap"/>
 
         <Button Content="去设置填写 Key" Style="{StaticResource PrimaryButton}" Height="42" FontSize="14"
                 Margin="0,4,0,0" Click="GoSettings_Click"/>

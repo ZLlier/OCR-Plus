@@ -5,29 +5,34 @@
     <Application.Resources>
 
         <!-- 默认浅色主题资源（ThemeManager.Apply 会在启动/切换时替换为当前主题） -->
-        <SolidColorBrush x:Key="AppBg" Color="#F7F9FC"/>
+        <SolidColorBrush x:Key="AppBg" Color="#F5F7FB"/>
         <SolidColorBrush x:Key="PanelBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="PanelBg2" Color="#F8FAFD"/>
-        <SolidColorBrush x:Key="HeaderBg" Color="#F8FAFD"/>
-        <SolidColorBrush x:Key="Border" Color="#E2E9F2"/>
-        <SolidColorBrush x:Key="BorderSoft" Color="#EDF1F6"/>
-        <SolidColorBrush x:Key="TextPrimary" Color="#1B2433"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#5E6B7E"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#8B97A9"/>
-        <SolidColorBrush x:Key="Accent" Color="#2F6BFF"/>
-        <SolidColorBrush x:Key="AccentHover" Color="#1F5BBF"/>
+        <SolidColorBrush x:Key="PanelBg2" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="HeaderBg" Color="#FAFBFD"/>
+        <SolidColorBrush x:Key="Border" Color="#D8E1EC"/>
+        <SolidColorBrush x:Key="BorderSoft" Color="#E8EEF5"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#172033"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#465266"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#5F6E82"/>
+        <SolidColorBrush x:Key="Accent" Color="#245FD1"/>
+        <SolidColorBrush x:Key="AccentHover" Color="#1D4FB5"/>
         <SolidColorBrush x:Key="AccentSoft" Color="#EAF1FF"/>
-        <SolidColorBrush x:Key="ButtonBg" Color="#F1F4F9"/>
-        <SolidColorBrush x:Key="ButtonHover" Color="#E3EAF4"/>
-        <SolidColorBrush x:Key="ButtonBorder" Color="#DDE5F0"/>
+        <SolidColorBrush x:Key="PrimaryBg" Color="#245FD1"/>
+        <SolidColorBrush x:Key="PrimaryHover" Color="#1D4FB5"/>
+        <SolidColorBrush x:Key="PrimaryText" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="ButtonBg" Color="#EEF2F8"/>
+        <SolidColorBrush x:Key="ButtonHover" Color="#E2E9F3"/>
+        <SolidColorBrush x:Key="ButtonBorder" Color="#D3DDE9"/>
         <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="InputBorder" Color="#D5DEEA"/>
-        <SolidColorBrush x:Key="ChipBg" Color="#EEF4FD"/>
-        <SolidColorBrush x:Key="ChipText" Color="#486A96"/>
-        <SolidColorBrush x:Key="Success" Color="#0F9D78"/>
-        <SolidColorBrush x:Key="Danger" Color="#D64545"/>
-        <SolidColorBrush x:Key="Warning" Color="#C27803"/>
+        <SolidColorBrush x:Key="InputBorder" Color="#CFD9E6"/>
+        <SolidColorBrush x:Key="ChipBg" Color="#EAF1FF"/>
+        <SolidColorBrush x:Key="ChipText" Color="#295BA8"/>
+        <SolidColorBrush x:Key="Success" Color="#0A7D63"/>
+        <SolidColorBrush x:Key="Danger" Color="#C53030"/>
+        <SolidColorBrush x:Key="Warning" Color="#9A5B00"/>
         <SolidColorBrush x:Key="SelectionBg" Color="#EAF1FF"/>
+        <SolidColorBrush x:Key="ScrollThumb" Color="#B8C4D4"/>
+        <SolidColorBrush x:Key="ScrollThumbHover" Color="#9EACBF"/>
 
         <!-- 设置卡片 -->
         <Style x:Key="CardBorder" TargetType="Border">
@@ -67,12 +72,12 @@
 
         <!-- 主操作按钮（强调色） -->
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-            <Setter Property="Background" Value="{DynamicResource Accent}"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryText}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
+                    <Setter Property="Background" Value="{DynamicResource PrimaryHover}"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.5"/>
@@ -99,28 +104,6 @@
                     <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
                 </Trigger>
             </Style.Triggers>
-        </Style>
-
-        <!-- 分组标题旁的小问号 -->
-        <Style x:Key="HelpDotButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-            <Setter Property="Width" Value="18"/>
-            <Setter Property="Height" Value="18"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="5,0,0,0"/>
-            <Setter Property="FontSize" Value="10.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Background" Value="{DynamicResource PanelBg2}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="9"
-                                BorderBrush="{DynamicResource ButtonBorder}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <!-- 置顶开关按钮 -->
@@ -256,7 +239,7 @@
 
         <!-- 复选框 -->
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -265,15 +248,15 @@
                             <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center"
                                     Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1.5">
                                 <Path x:Name="Check" Width="12" Height="12" Stretch="Uniform" Data="M 2,6.5 L 5,9.5 L 10.5,3.5"
-                                      Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Stroke="{DynamicResource PrimaryText}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       StrokeLineJoin="Round" Visibility="Collapsed"/>
                             </Border>
                             <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/>
-                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource PrimaryBg}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PrimaryBg}"/>
                                 <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -316,6 +299,93 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- 滚动条：细窄圆角滑块 + 透明轨道，浅/深色主题自动跟随 -->
+        <Style x:Key="ScrollTrackButton" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBd" Background="{DynamicResource ScrollThumb}" CornerRadius="4" Margin="1"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollThumbHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbBd" Property="Background" Value="{DynamicResource ScrollThumbHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="MinWidth" Value="10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource ScrollTrackButton}"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource ScrollThumbStyle}"/>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource ScrollTrackButton}"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="10"/>
+                    <Setter Property="MinHeight" Value="10"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Style="{StaticResource ScrollTrackButton}"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Style="{StaticResource ScrollThumbStyle}"/>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Style="{StaticResource ScrollTrackButton}"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style TargetType="ToolTip">

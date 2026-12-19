@@ -843,3 +843,36 @@ dotnet test OCRPlus.sln -c Release
 1. **源码回退**：`git checkout 4cb7d2f -- .`（或 `git revert` 本次提交）恢复到 v1.6.1；同时删除新增文件 `src/OCRPlus/Services/ThemeManager.cs`、`src/OCRPlus/Services/HelpContent.cs`、`src/OCRPlus/Windows/HelpWindow.xaml(.cs)`、`src/OCRPlus/Assets/OCRPlus.ico`、`tests/OCRPlus.Tests/HelpWindowTests.cs`、`tests/OCRPlus.Tests/ThemeAndIconTests.cs`；`OCRPlus.csproj` 恢复版本 1.6.1 并移除 `ApplicationIcon`；`App.xaml`、设置/结果/翻译/历史/进度窗 XAML 与 IconFactory 回退到 v1.6.1；`README.md` 移除 v1.6.2 章节。
 2. **发布包/组件回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v162`、`OCR_run_v162_nocomp` 可在确认后删除；离线组件格式未变（仍 1.0.0，可与 v1.6.0/v1.6.1 exe 互用）。
 3. **配置与密钥**：未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion = 2`，仅新增可选 `Theme`（默认 `System`，非法值规范化）；回退到 v1.6.1 及更早版本时旧版本忽略未知 `Theme` 字段并恢复浅色界面；旧导出 JSON 缺少 `Theme` 时 v1.6.2 导入默认跟随系统。设置页旧版内嵌更新日志/长说明在回退后恢复显示，无数据丢失。
+
+### 7. v1.6.2 用户审核反馈整改（2026-12-19 晚）
+
+用户查看实机截图后提出 5 点问题并审核通过整改方向（要求先出示意图审核、改完统一按钮右对齐等高）：
+① 深色模式右侧滚动条需统一主题化；② 问号太多，只保留右上角「? 使用说明」；③ 底部「取消」按钮被拉得过长；④「常规」各项括号里的长说明精简或删除，说明放使用帮助；⑤ 深浅主题下主按钮过亮/部分浅色字体反光，要求整体色号与字体协调。用户补充要求底部三个按钮等高且全部右对齐。
+
+处理与变更：
+
+- **示意图**：生成 `ocrplus_v162_fix_mockup.png`（临时目录）供用户审核；用户确认方向并追加“底部三按钮等高且全部右对齐”。
+- **滚动条主题化**：`App.xaml` 新增全局 `ScrollBar` 隐式样式（`ScrollTrackButton`、`ScrollThumbStyle`、竖向/横向模板；宽/高 10px、滑块圆角、轨道透明无箭头），滑块色新增主题键 `ScrollThumb` / `ScrollThumbHover`（浅色 `#B8C4D4/#9EACBF`，深色 `#3A4E6E/#4C6489`）；设置/帮助/历史/进度/结果/翻译及下拉列表滚动区域统一生效。
+- **只保留右上角帮助入口**：移除 `SettingsWindow` 所有 `HelpDotButton`（OCR 卡片、场景与备用、翻译、翻译确认、热键、常规、外观、历史、数据与关于）以及本地 OCR 面板「说明」文字链接；删除 `App.xaml` 中不再使用的 `HelpDotButton` 样式；右上角 `HelpBtn`「? 使用说明」保留，产品卡「详情 ›」「计费说明」「产品文档」与「查看更新日志」保留。
+- **底部按钮整改**：`SettingsWindow` 底部由 `DockPanel`（末子元素被拉伸）改为右对齐 `StackPanel`；「恢复默认」「取消」「保存并应用」全部右对齐、等高 32px、紧凑宽度（MinWidth 88/76/108 + 8px 间距）。
+- **文案精简**：常规复选框改为「识别后自动复制到剪贴板」「显示识别进度提示」「保存 OCR 历史记录」「开机自启动」；移除翻译标题后的「服务商与本地 OCR 翻译确认」、热键标题后的「点击输入框后按组合键，留空 = 禁用」、数据与关于区的导出/备份提示句；动态状态/风险提示保留。
+- **整体调色（`ThemeManager.cs` + `App.xaml` 默认资源）**：
+  - 新增 `PrimaryBg` / `PrimaryHover` / `PrimaryText` 主题键；`PrimaryButton` 使用主按钮色而非亮 Accent，白字对比更稳；CheckBox 勾选态使用主按钮色与主题勾选色。
+  - 浅色：`AppBg #F5F7FB`、`PanelBg2 #F8FAFC`、`HeaderBg #FAFBFD`、`Border #D8E1EC`、`BorderSoft #E8EEF5`、`TextPrimary #172033`、`TextSecondary #465266`、`TextMuted #5F6E82`（原 `#8B97A9` 过浅）、`Accent #245FD1`、`AccentHover #1D4FB5`、`PrimaryBg #245FD1`、`PrimaryHover #1D4FB5`、`ButtonBg #EEF2F8`、`ButtonHover #E2E9F3`、`ButtonBorder #D3DDE9`、`InputBorder #CFD9E6`、`ChipText #295BA8`、`Success #0A7D63`、`Danger #C53030`、`Warning #9A5B00`、`ScrollThumb #B8C4D4`。
+  - 深色：`TextPrimary #DCE5F2`（非纯白）、`TextSecondary #A9B7CC`、`TextMuted #8291A8`、`Accent #6FA6FF`（链接/焦点）、`AccentHover #8AB8FF`、`PrimaryBg #3B6CCB`（原亮蓝降低饱和与亮度）、`PrimaryHover #4A7DDC`、`PrimaryText #F5F8FF`、`PanelBg2 #1A263B`、`HeaderBg #121D30`、`ButtonBg #223149`、`ButtonHover #2C3F5C`、`ButtonBorder #354968`、`InputBg #101B2E`、`InputBorder #344966`、`ChipBg #20365A`、`ChipText #A9C8F4`、`Success #3CCB9F`、`Danger #F28B82`、`Warning #E9B85C`、`SelectionBg #20365C`、`ScrollThumb #3A4E6E`。
+- **其余窗口接入主题**：`FirstRunWindow`、`PasswordDialog`、`ConfigRecoveryWindow` 改用 `DynamicResource` 主题色（背景、正文、次要文字、错误色、按钮去掉硬编码 `#EEE`），`ConfigRecoveryWindow` 代码创建的文字/按钮改用 `ThemeManager.SetForeground` 与主题按钮样式；三个窗口 `Loaded` 调用 `ThemeManager.ApplyWindowChrome`。
+- **测试**：新增 `tests/OCRPlus.Tests/SettingsLayoutTests.cs`（STA 窗口回归：仅 HelpBtn 含问号、常规标签精确内容、底部三按钮等高 32px/紧凑宽度/间距 8px/顶边对齐/全部靠右、滚动条宽度 10px；支持 `OCRPLUS_CAPTURE_SETTINGS_DIR` 时用 `RenderTargetBitmap` 导出浅/深窗口渲染图）；`ThemeAndIconTests` 更新浅色背景/弱提示/主按钮颜色断言并增加新主题键存在性检查。
+
+验证：
+
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2 + `ClipboardServiceTests.cs` xUnit1031 ×1；本次未新增警告）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **374 通过 / 0 失败 / 0 跳过**（原 373 + `SettingsLayoutTests` 1 项）。
+- 渲染与实机截图核验：离屏渲染图 `settings_light.png` / `settings_dark.png` 与实机截图 `v162fix_final_settings_light.png`、`v162fix_final_settings_dark_general.png`、`v162fix_final_help_dark.png`、`v162fix_final_help_light.png`、`v162fix_final_translate_dark.png`、`v162_actual_result_dark.png` 均确认：无卡片问号、只有右上角帮助入口、深色滚动条无白底竖条、底部三按钮等高且全部右对齐、常规无括号、主按钮柔和且浅色字体清晰。
+- UI 冒烟（`D:\Mine\Code\Zcode\OCR_run_v162_fix`，本地 HTTP 模拟组件下载 + 真实本地模型）：**47 PASS / 0 FAIL**（与第九章相同的主题/帮助/本地 OCR 安装-验证-测试-运行中卸载-重装/翻译确认关闭/剪贴板本地 OCR/翻译直开窗全流程）。
+- 无组件基础版冒烟：**5 PASS / 0 FAIL**；单实例：**7 PASS / 0 FAIL**；均无 `crash.log`。
+- 隔离构建：`D:\Mine\Code\Zcode\OCR_run_v162_fix\OCRPlus.exe`，**79,356,512 字节**，SHA-256 `12b64fff34c7bfcb0a0d2b47e77733ee218e6eed270e8d0b212b7861f35fae04`；目录含 `offline-ocr\` 组件与同版 `OCRPlus-offline-ocr-1.0.0.zip`（27,440,471 字节，SHA 未变）。
+- **过程问题（如实记录）**：首次覆盖发布到 `OCR_run_v162` 失败，原因是用户当时仍运行旧测试实例 `OCR_run_v162\OCRPlus.exe`（`GenerateBundle` 文件被占用）；该命令后续清理语句误删了旧目录 `config.json`（旧目录仅保留 `ocr_history.dat` 与旧 exe）。未终止用户进程，改为在全新目录 `OCR_run_v162_fix` 构建与验证；已向用户说明旧目录配置被误删、可在新目录重新填写/测试。后续发布/测试均避免操作旧目录文件。
+
+未验证项沿用第 5 节（系统主题运行中自动跟随实拍、历史/进度深色实拍、标题栏拖拽自动化、768p 小屏、真实 GitHub Release 下载、真实云端翻译成功、历史窗缩放等）；另外自定义滚动条滑块拖拽拖动未自动化（滚轮滚动已实机验证）。
+
+回退：本次整改提交位于 `v1.6.2` 最终提交；回退到整改前版本可 `git checkout 488d04a -- .` 并删除 `tests/OCRPlus.Tests/SettingsLayoutTests.cs`；其余回退注意同第 6 节。`publish/` 仍未动（v1.2.9）。
