@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -80,6 +81,27 @@ public sealed class HotkeyManager : IDisposable
         return null;
     }
 
+    private static readonly Dictionary<string, uint> KeyAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Backspace"] = 0x08,
+        ["Enter"] = 0x0D,
+        ["Return"] = 0x0D,
+        ["Esc"] = 0x1B,
+        ["Escape"] = 0x1B,
+        ["Space"] = 0x20,
+        ["Tab"] = 0x09,
+        ["Delete"] = 0x2E,
+        ["Insert"] = 0x2D,
+        ["Home"] = 0x24,
+        ["End"] = 0x23,
+        ["PageUp"] = 0x21,
+        ["PageDown"] = 0x22,
+        ["Up"] = 0x26,
+        ["Down"] = 0x28,
+        ["Left"] = 0x25,
+        ["Right"] = 0x27,
+    };
+
     public static bool TryParse(string combo, out uint modifiers, out uint vk)
     {
         modifiers = 0;
@@ -110,12 +132,79 @@ public sealed class HotkeyManager : IDisposable
             vk = char.ToUpperInvariant(keyPart[0]);
             return true;
         }
+        if (KeyAliases.TryGetValue(keyPart, out vk))
+            return true;
+        if (keyPart.All(char.IsDigit))
+            return false;
         if (Enum.TryParse<Key>(keyPart, true, out var key))
         {
             vk = (uint)KeyInterop.VirtualKeyFromKey(key);
             return vk != 0;
         }
         return false;
+    }
+
+    /// <summary>将按键与修饰键格式化为界面显示/配置保存用的统一文本（数字键显示为 1 而非 D1）。</summary>
+    public static string FormatCombo(ModifierKeys modifiers, Key key)
+    {
+        string name = FormatKey(key);
+        if (name.Length == 0) return "";
+        var parts = new List<string>();
+        if ((modifiers & ModifierKeys.Control) != 0) parts.Add("Ctrl");
+        if ((modifiers & ModifierKeys.Shift) != 0) parts.Add("Shift");
+        if ((modifiers & ModifierKeys.Alt) != 0) parts.Add("Alt");
+        if ((modifiers & ModifierKeys.Windows) != 0) parts.Add("Win");
+        parts.Add(name);
+        return string.Join("+", parts);
+    }
+
+    /// <summary>把已有热键文本规范化为显示格式（如 D1→1、ctrl+alt+r→Ctrl+Alt+R）；非法文本原样返回。</summary>
+    public static string FormatCombo(string? combo)
+    {
+        if (string.IsNullOrWhiteSpace(combo)) return "";
+        if (!TryParse(combo, out uint mods, out uint vk)) return combo.Trim();
+        var key = KeyInterop.KeyFromVirtualKey((int)vk);
+        string name = key == Key.None ? "" : FormatKey(key);
+        if (name.Length == 0) return combo.Trim();
+        var parts = new List<string>();
+        if ((mods & ModControl) != 0) parts.Add("Ctrl");
+        if ((mods & ModShift) != 0) parts.Add("Shift");
+        if ((mods & ModAlt) != 0) parts.Add("Alt");
+        if ((mods & ModWin) != 0) parts.Add("Win");
+        parts.Add(name);
+        return string.Join("+", parts);
+    }
+
+    public static string FormatKey(Key key)
+    {
+        if (key is >= Key.D0 and <= Key.D9)
+            return ((int)(key - Key.D0)).ToString(CultureInfo.InvariantCulture);
+        if (key is >= Key.A and <= Key.Z)
+            return key.ToString();
+        if (key is >= Key.F1 and <= Key.F24)
+            return key.ToString();
+        if (key is >= Key.NumPad0 and <= Key.NumPad9)
+            return key.ToString();
+        return key switch
+        {
+            Key.Return => "Enter",
+            Key.Back => "Backspace",
+            Key.Escape => "Esc",
+            Key.Space => "Space",
+            Key.Tab => "Tab",
+            Key.Delete => "Delete",
+            Key.Insert => "Insert",
+            Key.Home => "Home",
+            Key.End => "End",
+            Key.PageUp => "PageUp",
+            Key.PageDown => "PageDown",
+            Key.Up => "Up",
+            Key.Down => "Down",
+            Key.Left => "Left",
+            Key.Right => "Right",
+            Key.None => "",
+            _ => key.ToString(),
+        };
     }
 
     public void Dispose()
@@ -147,6 +236,17 @@ public sealed class HotkeySet : IDisposable
     /// <summary>当前已注册的绑定（留空项不在其中）。</summary>
     public IReadOnlyList<(string Name, string Combo)> Active =>
         _active.Select(b => (b.Name, b.Combo)).ToList();
+
+    /// <summary>临时注销全部热键但保留绑定列表（设置页打开期间避免已注册热键拦截按键录制）；之后用 TryReplace 恢复。</summary>
+    public void Suspend() => UnregisterAll();
+
+    /// <summary>返回指定动作当前生效的热键；留空/启动时注册失败/未注册返回 null。</summary>
+    public string? GetActiveCombo(string name)
+    {
+        foreach (var b in _active)
+            if (b.Name == name) return b.Combo;
+        return null;
+    }
 
     /// <summary>
     /// 校验并原子替换全部热键：
@@ -204,10 +304,10 @@ public sealed class HotkeySet : IDisposable
                 errors.Add($"热键重复：{other} 与 {b.Name} 都使用 {b.Combo.Trim()}");
                 continue;
             }
-            int id = _manager.Register(b.Combo, b.Action, out var err);
+            int id = _manager.Register(b.Combo, b.Action, out _);
             if (id < 0)
             {
-                errors.Add(err);
+                errors.Add($"热键注册失败（{b.Name}：{b.Combo.Trim()}），可能被其他程序占用，请更换组合键");
                 continue;
             }
             seen[key] = b.Name;
@@ -224,10 +324,10 @@ public sealed class HotkeySet : IDisposable
         foreach (var b in bindings)
         {
             if (string.IsNullOrWhiteSpace(b.Combo)) continue;
-            int id = _manager.Register(b.Combo, b.Action, out var err);
+            int id = _manager.Register(b.Combo, b.Action, out _);
             if (id < 0)
             {
-                error = err;
+                error = $"热键注册失败（{b.Name}：{b.Combo.Trim()}），可能被其他程序占用，请更换组合键";
                 return false;
             }
             _ids[b.Name] = id;

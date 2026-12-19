@@ -204,29 +204,36 @@
                     <DockPanel Grid.Row="0" Grid.Column="0" Margin="0,0,6,5">
                         <TextBlock Text="截图识别" Width="104" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBox x:Name="ScreenshotHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
-                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="点击后按组合键"/>
+                                 InputMethod.IsInputMethodEnabled="False"
+                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="点击后按组合键；Esc/Backspace 清空"/>
                     </DockPanel>
                     <DockPanel Grid.Row="0" Grid.Column="1" Margin="6,0,0,5">
                         <TextBlock Text="截图翻译" Width="104" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBox x:Name="ScreenshotTranslateHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
-                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="框选后识别并直接打开翻译窗；留空禁用"/>
+                                 InputMethod.IsInputMethodEnabled="False"
+                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="框选后识别并直接打开翻译窗；Esc/Backspace 清空禁用"/>
                     </DockPanel>
                     <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,6,5">
                         <TextBlock Text="重新识别上次区域" Width="104" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBox x:Name="RepeatLastRegionHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
-                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="按上次框选区域重新截取当前屏幕并识别；留空禁用"/>
+                                 InputMethod.IsInputMethodEnabled="False"
+                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="按上次框选区域重新截取当前屏幕并识别；Esc/Backspace 清空禁用"/>
                     </DockPanel>
                     <DockPanel Grid.Row="1" Grid.Column="1" Margin="6,0,0,5">
                         <TextBlock Text="剪贴板图片识别" Width="104" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBox x:Name="ClipboardHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
-                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                                 InputMethod.IsInputMethodEnabled="False"
+                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="点击后按组合键；Esc/Backspace 清空禁用"/>
                     </DockPanel>
                     <DockPanel Grid.Row="2" Grid.Column="0" Margin="0,0,6,0">
                         <TextBlock Text="划词翻译" Width="104" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBox x:Name="TranslateHotkeyBox" Height="26" IsReadOnly="True" Cursor="Hand"
-                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                                 InputMethod.IsInputMethodEnabled="False"
+                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="点击后按组合键；Esc/Backspace 清空禁用"/>
                     </DockPanel>
                 </Grid>
+                <TextBlock x:Name="HotkeyStatusText" Margin="0,7,0,0" FontSize="11"
+                           Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Visibility="Collapsed"/>
             </StackPanel>
         </Border>
 

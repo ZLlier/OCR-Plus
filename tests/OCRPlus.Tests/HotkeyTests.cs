@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Windows.Interop;
 using OCRPlus.Services;
 
@@ -236,6 +237,82 @@ public class HotkeyTests
             using var probe = new HotkeyManager(probeWindow.Handle);
             int id = probe.Register("Ctrl+Alt+Shift+F9", () => { }, out var err3);
             Assert.True(id > 0, err3);
+        });
+    }
+
+    [Fact]
+    public void FormatCombo_DigitsLettersAliasesAndCanonicalization()
+    {
+        Assert.Equal("Ctrl+Shift+1", HotkeyManager.FormatCombo(ModifierKeys.Control | ModifierKeys.Shift, Key.D1));
+        Assert.Equal("Alt+S", HotkeyManager.FormatCombo(ModifierKeys.Alt, Key.S));
+        Assert.Equal("Shift+F4", HotkeyManager.FormatCombo(ModifierKeys.Shift, Key.F4));
+        Assert.Equal("Ctrl+Alt+NumPad1", HotkeyManager.FormatCombo(ModifierKeys.Control | ModifierKeys.Alt, Key.NumPad1));
+        Assert.Equal("Ctrl+Alt+R", HotkeyManager.FormatCombo("ctrl+alt+r"));
+        Assert.Equal("Ctrl+1", HotkeyManager.FormatCombo("Ctrl+D1"));
+        Assert.Equal("Ctrl+Enter", HotkeyManager.FormatCombo("Ctrl+Return"));
+        Assert.Equal("Ctrl+Backspace", HotkeyManager.FormatCombo("Ctrl+Backspace"));
+        Assert.Equal("", HotkeyManager.FormatCombo((string?)null));
+        Assert.Equal("bad", HotkeyManager.FormatCombo("bad"));
+
+        Assert.True(HotkeyManager.TryParse("Ctrl+1", out uint m1, out uint vk1));
+        Assert.True(HotkeyManager.TryParse("Ctrl+D1", out uint m2, out uint vk2));
+        Assert.Equal(m1, m2);
+        Assert.Equal(vk1, vk2);
+    }
+
+    [Fact]
+    public void Validate_DigitAliases_DetectDuplicate()
+    {
+        string? error = HotkeyManager.Validate(V(("截图识别", "Ctrl+D1"), ("截图翻译", "Ctrl+1")));
+        Assert.NotNull(error);
+        Assert.Contains("热键重复", error!);
+    }
+
+    [Fact]
+    public void HotkeySet_GetActiveCombo_ReturnsOnlyRegisteredActions()
+    {
+        TestUtil.RunSta(() =>
+        {
+            using var window = new HiddenWindow();
+            using var manager = new HotkeyManager(window.Handle);
+            using var set = new HotkeySet(manager);
+            Assert.True(set.TryReplace(B(
+                ("截图识别", "Alt+Ctrl+Shift+F9", () => { }),
+                ("截图翻译", "", () => { })), out var error), error);
+            Assert.Equal("Alt+Ctrl+Shift+F9", set.GetActiveCombo("截图识别"));
+            Assert.Null(set.GetActiveCombo("截图翻译"));
+            Assert.Null(set.GetActiveCombo("不存在"));
+        });
+    }
+
+    [Fact]
+    public void TrayMenuText_ShowsActiveComboOrOmitsWhenDisabled()
+    {
+        Assert.Equal("截图识别（Alt+S）", TrayService.FormatMenuText("截图识别", "Alt+S"));
+        Assert.Equal("截图识别（Ctrl+1）", TrayService.FormatMenuText("截图识别", "Ctrl+D1"));
+        Assert.Equal("剪贴板图片识别", TrayService.FormatMenuText("剪贴板图片识别", null));
+        Assert.Equal("剪贴板图片识别", TrayService.FormatMenuText("剪贴板图片识别", ""));
+        Assert.Equal("剪贴板图片识别", TrayService.FormatMenuText("剪贴板图片识别", "   "));
+    }
+
+    [Fact]
+    public void TryReplace_SystemConflict_ErrorIncludesActionNameAndCombo()
+    {
+        TestUtil.RunSta(() =>
+        {
+            using var blockerWindow = new HiddenWindow();
+            using var blocker = new HotkeyManager(blockerWindow.Handle);
+            int blockedId = blocker.Register("Ctrl+Alt+Shift+F8", () => { }, out var blockErr);
+            Assert.True(blockedId > 0, blockErr);
+
+            using var window = new HiddenWindow();
+            using var manager = new HotkeyManager(window.Handle);
+            using var set = new HotkeySet(manager);
+            Assert.False(set.TryReplace(B(
+                ("截图识别", "Ctrl+Alt+Shift+F8", () => { })), out var error));
+            Assert.Contains("截图识别", error);
+            Assert.Contains("Ctrl+Alt+Shift+F8", error);
+            Assert.Contains("占用", error);
         });
     }
 }

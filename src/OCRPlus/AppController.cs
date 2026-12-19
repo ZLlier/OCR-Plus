@@ -41,6 +41,7 @@ public sealed class AppController : IDisposable
     private readonly Func<string, bool> _confirmTranslationUpload;
     private readonly Func<AppConfig, ITranslateProvider> _translateProviderFactory;
     private SettingsWindow? _settingsWindow;
+    private bool _settingsHotkeysSuspended;
     private HistoryWindow? _historyWindow;
     private TranslateWindow? _translateWindow;
     private CancellationTokenSource? _selectionCts;
@@ -156,7 +157,8 @@ public sealed class AppController : IDisposable
             translateSelection: TranslateSelection,
             openHistory: OpenHistory,
             openSettings: OpenSettings,
-            exit: Shutdown);
+            exit: Shutdown,
+            activeHotkey: name => _hotkeySet?.GetActiveCombo(name));
     }
 
     /// <summary>
@@ -492,9 +494,31 @@ public sealed class AppController : IDisposable
             return;
         }
         _settingsWindow = new SettingsWindow(this);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            ResumeHotkeysAfterSettings();
+        };
+        SuspendHotkeysForSettings();
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    /// <summary>设置页打开期间临时注销全局热键，避免录制热键时被本程序已注册的组合键拦截。</summary>
+    public void SuspendHotkeysForSettings()
+    {
+        if (_hotkeySet == null) return;
+        _hotkeySet.Suspend();
+        _settingsHotkeysSuspended = true;
+    }
+
+    /// <summary>设置页关闭/取消后按当前已生效配置恢复全局热键注册。</summary>
+    public void ResumeHotkeysAfterSettings()
+    {
+        if (!_settingsHotkeysSuspended) return;
+        _settingsHotkeysSuspended = false;
+        if (_hotkeySet == null) return;
+        _hotkeySet.TryReplace(BuildHotkeyBindings(Config), out _);
     }
 
     public void OpenHistory()

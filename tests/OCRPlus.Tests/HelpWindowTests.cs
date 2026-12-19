@@ -13,6 +13,7 @@ public class HelpWindowTests
     {
         Assert.True(HelpContent.Sections.Count >= 10);
         Assert.Contains(HelpContent.Sections, s => s.Key == "local" && s.Title.Contains("本地"));
+        Assert.Contains("v1.6.3", HelpContent.Changelog);
         Assert.Contains("v1.6.2", HelpContent.Changelog);
         Assert.Equal("quickstart", HelpContent.Get("missing").Key);
 

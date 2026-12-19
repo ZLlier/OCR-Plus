@@ -890,3 +890,62 @@ dotnet test OCRPlus.sln -c Release
 - **网络验证限制（如实记录）**：本机 `api.github.com` 可访问（Release 创建/上传/查询成功），但直接访问 `github.com` 的 Release 下载地址（`/releases/latest/download/...`）多次出现连接超时/重置，未能从本机实际下载浏览器端资产；GitHub 存储端完整性以 API 返回的 sha256 digest 校验为准。设置页内置下载使用同一 `github.com` 最新版地址，若用户所在网络无法直连 GitHub，下载按钮可能超时失败；可用浏览器/代理访问 Release 手动下载 zip，或用 `OCRPLUS_OFFLINE_COMPONENT_URL` 指向镜像/内网地址；后续可考虑增加镜像/重试小迭代。
 - **过程缓存清理**：删除仓库外旧隔离构建/测试目录 `OCR_run_v130_c1`、`OCR_run_v131`、`OCR_run_v140`、`OCR_run_v140_fix`、`OCR_run_v141`、`OCR_run_v150`、`OCR_run_v160`、`OCR_run_v160_nocomp`、`OCR_run_v161`、`OCR_run_v161_nocomp`、`OCR_run_v162`、`OCR_run_v162_fix`、`OCR_run_v162_fix_nocomp`、`OCR_run_v162_nocomp`、`OCR_publish_check`，以及原型评测缓存 `OCR_f5a_eval`（657MB，`.venv`/probe/built；最终评测脚本副本与结果已在 `docs/offline-ocr-samples/evaluate.py`、`docs/offline-ocr-evaluation.md`、`docs/offline-ocr-results.json` 保留）；删除仓库内 `src/OCRPlus/bin|obj`、`tests/OCRPlus.Tests/bin|obj` 构建缓存；删除临时目录中本轮及前几轮的 `ocrplus*`、`v162*`、`f5b*`、`v1xx` 冒烟脚本/截图/日志/本地 HTTP 临时目录及 `%TEMP%\OCRPlus` 运行库缓存。保留：`publish\config.json`、`publish\config.json.bak`、根目录 `OCRPlus-settings.json`（用户文件，未读取/未修改）、`OCR_baseline_v1.2.9` 基线备份（275KB）。`git status` 工作区干净（仅忽略的 publish/ 与用户导出文件）。
 - **未验证沿用**：真实浏览器端 GitHub 下载（网络限制见上）、运行中系统主题自动跟随实拍、历史/进度深色实拍、标题栏/滚动条拖拽自动化、768p 小屏、真实云端翻译成功等。
+
+## 十一、v1.6.3（热键提示同步、热键录制与冲突修复）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.6.2 正式发布版（commit `853047a`，tag `v1.6.2`，publish 已为 v1.6.2，Release 已创建）
+- 用户反馈：① 托盘右键菜单里的热键提示与设置页实际热键不一致（设置页为 Alt+S / Ctrl+Shift+S 等，托盘仍显示 F4 / Shift+F4，且剪贴板/划词无提示），要求要么不显示要么显示正确；② 全局热键冲突没有做好；③ 热键输入不顺或与按键不符。
+- 结论：已完成修复并构建隔离测试版 `D:\Mine\Code\Zcode\OCR_run_v163\OCRPlus.exe`；**按发布约定尚未覆盖 `publish/`、未创建 v1.6.3 GitHub Release**，待用户测试确认后再发布。
+
+### 1. 问题定位
+
+1. **托盘提示写死默认值**：`TrayService` 构造菜单时把「截图识别（F4）」「截图翻译（Shift+F4）」「重新识别上次区域（Ctrl+Alt+R）」写死在文字里，后两项无提示，完全不读取配置/生效热键。
+2. **录制显示与按键不符**：`HotkeyBox_PreviewKeyDown` 直接用 WPF `Key.ToString()`：数字键变成 `D1` 等而不是 `1`；未处理 `Key.ImeProcessed` / `Key.DeadCharProcessed`，中文输入法激活时可能录到 `ImeProcessed` 或错键；Alt 组合依赖 `Keyboard.Modifiers`，未显式按 `Key.System` 补 Alt；Backspace/Delete 会被当成热键而不是清空；没有即时重复提示。
+3. **设置页打开时旧全局热键拦截录制（输入不顺/冲突体验差）**：设置页打开期间本程序旧热键（如默认 `F4`、`Ctrl+Alt+R` 或当前生效的组合）仍处于 `RegisterHotKey` 注册状态，用户尝试重新录制旧组合时按键被系统先送给本程序触发旧动作/遮罩，而不是进入输入框；保存失败恢复旧热键后也会继续拦截。
+4. **系统占用提示不明确**：`HotkeySet` 注册失败的提示只含组合键、不含动作名；校验逻辑本身（重复/系统占用/失败回滚）已有测试覆盖。
+
+### 2. 变更清单
+
+- `src/OCRPlus/Services/HotkeyManager.cs`：
+  - 新增 `FormatCombo(ModifierKeys, Key)` / `FormatCombo(string?)` / `FormatKey(Key)`：数字键 `D0–D9` 显示为 `0–9`，字母/F 键/小键盘/方向/翻页/Enter/Backspace/Esc/Space 等统一友好名称；已有热键文本可规范化显示（如 `ctrl+alt+r`→`Ctrl+Alt+R`、`Ctrl+D1`→`Ctrl+1`、`Ctrl+Return`→`Ctrl+Enter`）。
+  - `TryParse` 增加别名（Backspace/Enter/Return/Esc/Escape/Space/Tab/Delete/Insert/Home/End/PageUp/PageDown/方向键）与纯数字无效判断；保持原有配置兼容。
+  - `HotkeySet` 新增 `Suspend()`（临时注销全部热键但保留绑定列表）、`GetActiveCombo(name)`（读取当前真正生效的组合，未注册/留空返回 null）；`TryReplace`/`ApplyInitial` 的系统冲突错误消息改为包含动作名、组合键与“可能被其他程序占用，请更换组合键”。
+- `src/OCRPlus/Services/TrayService.cs`：菜单前 5 项热键提示动态更新：构造与每次 `ContextMenuStrip.Opening` 时通过 `Func<string,string?>` 读取生效热键，用 `FormatCombo` 规范化显示；留空禁用/启动冲突未注册时只显示动作名、不显示括号。新增 `FormatMenuText(title, combo)` 供测试。
+- `src/OCRPlus/AppController.cs`：
+  - `TrayService` 传入 `activeHotkey: name => _hotkeySet?.GetActiveCombo(name)`。
+  - 新增 `SuspendHotkeysForSettings()` / `ResumeHotkeysAfterSettings()`；`OpenSettings()` 打开设置页前暂停热键，设置页 `Closed` 后按当前已生效 `Config` 恢复注册。
+- `src/OCRPlus/Windows/SettingsWindow.xaml`：5 个热键输入框增加 `InputMethod.IsInputMethodEnabled="False"`（禁用输入法拦截）；补充短 tooltip「Esc/Backspace 清空」；热键卡片底部新增默认隐藏的 `HotkeyStatusText`（仅冲突/非法时显示红字）。
+- `src/OCRPlus/Windows/SettingsWindow.xaml.cs`：
+  - 录制逻辑重写：兼容 `Key.System`（Alt 组合并显式补 Alt）、`Key.ImeProcessed`、`Key.DeadCharProcessed`；忽略单独修饰键与重复按键；`Esc/Backspace/Delete` 清空；使用 `HotkeyManager.FormatCombo` 生成规范文本；每次修改后 `UpdateHotkeyValidation()` 即时显示重复/非法提示。
+  - `Save_Click` 在保存门禁前先做热键校验并显示错误；保存失败弹窗后重新 `SuspendHotkeysForSettings()`，避免恢复的旧热键再次拦截；`ImportConfig_Click` 导入成功/失败后也重新暂停热键。
+  - `ApplyConfigToUi` 末尾刷新热键校验提示。
+- `src/OCRPlus/Services/HelpContent.cs`：更新日志新增 v1.6.3；热键章节补充设置页暂停热键、数字键显示、IME/Alt、Backspace/Delete 清空、即时重复提示说明。
+- `src/OCRPlus/OCRPlus.csproj`：`Version` 1.6.2 → 1.6.3。
+- `tests/OCRPlus.Tests/HotkeyTests.cs` 新增 5 项：数字键/别名/规范化格式；`GetActiveCombo` 仅返回已注册项；`Ctrl+D1` 与 `Ctrl+1` 判重；托盘菜单文字显示/留空不显示；系统冲突错误包含动作名与组合键。`HelpWindowTests` 增加 v1.6.3 更新日志断言。
+- `README.md`：新增「热键修复（v1.6.3）」章节与升级说明 v1.6.3。
+
+### 3. 验证
+
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2 + `ClipboardServiceTests.cs` xUnit1031 ×1）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **379 通过 / 0 失败 / 0 跳过**（v1.6.2 的 374 → +5）。
+- 隔离构建：`D:\Mine\Code\Zcode\OCR_run_v163\OCRPlus.exe`（单文件自包含，约 79.36MB；目录无配置/无离线组件，仅 exe）。
+- **v1.6.3 热键 UI 冒烟（真实 exe + 真实键盘事件 + 真实 RegisterHotKey 占用）：21 PASS / 0 FAIL**：
+  - 首次启动欢迎窗、设置页版本 v1.6.3；
+  - 录制 Alt+S 显示 `Alt+S`；录制 Shift+4 显示 `Shift+4`（不再出现 D4）；录制 Ctrl+Shift+S 显示 `Ctrl+Shift+S`；
+  - 录制 Alt+S 到剪贴板项与截图识别重复 → 热键区下方即时红字提示「热键重复：截图识别 与 剪贴板图片识别 都使用 Alt+S」；Backspace 清空输入并消除提示；
+  - 录制 Ctrl+Shift+Alt+F10 后由外部窗口真实注册占用该组合 → 点击保存弹出警告「热键注册失败（重新识别上次区域：Ctrl+Shift+Alt+F10），可能被其他程序占用，请更换组合键」；设置窗保持打开；解密配置确认热键仍为默认，未写入失败草稿；
+  - 关闭警告后重新录制 Ctrl+Alt+R（旧热键在设置页打开期间已暂停，不再被拦截）成功；保存后设置关闭；配置持久化 `ScreenshotOcr=Alt+S`、`ScreenshotTranslate=Shift+4`、`RepeatLastRegion=Ctrl+Alt+R`、`ClipboardOcr=Ctrl+Shift+S`、`TranslateSelection=Ctrl+Shift+D`；
+  - 保存关闭后恢复全局热键：真实按 Alt+S 打开「OCR+ 截图选区」遮罩、Esc 关闭；真实按 Shift+4 再次打开遮罩；流程后进程存活、无 crash.log。
+
+### 4. 未验证项与遗留
+
+1. **托盘菜单实际右键弹出画面**：菜单文字生成逻辑、规范化函数与生效热键查询均有单元测试；未自动化真实右键托盘图标截图（NotifyIcon 菜单弹出依赖系统托盘/UIA），需用户实际点一次托盘右键确认（应显示 截图识别（Alt+S）、截图翻译（Shift+4）、重新识别上次区域（Ctrl+Alt+R）、剪贴板图片识别（Ctrl+Shift+S）、划词翻译（Ctrl+Shift+D））。
+2. **中文输入法激活状态下录制**：已在 XAML 禁用热键框输入法并在代码处理 `ImeProcessed/DeadCharProcessed`，但冒烟环境未专门切换到中文输入法候选状态实测。
+3. **设置页打开期间暂停全局热键**：这是有意的行为约定（避免旧热键拦截录制）；设置页开着时全局热键不触发，保存/取消/关闭后按当前配置恢复。若用户希望设置页打开时其他热键仍生效，可后续改为仅录制框聚焦时暂停。
+4. **既有未验证项沿用**：真实云端翻译/OCR 成功链路、物理断网、历史/进度深色实拍、标题栏/滚动条拖拽自动化、768p 小屏、GitHub 直连下载等（见第十、九章）。
+
+### 5. 发布与回退
+
+- 尚未执行正式发布：`publish/` 仍为 v1.6.2，`v1.6.3` 尚未创建 GitHub Release/publish 更新；待用户测试 `OCR_run_v163\OCRPlus.exe` 确认后，再按流程发布 v1.6.3（更新 publish、创建 Release、上传 `OCRPlus.exe` 与 `OCRPlus-offline-ocr-1.0.0.zip` 资产）。
+- 源码回退：删除 v1.6.3 提交即可回到 v1.6.2 代码；配置格式未新增字段，旧配置无缝兼容，无数据迁移/回退清理。

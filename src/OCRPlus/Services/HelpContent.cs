@@ -5,7 +5,8 @@ public sealed record HelpSection(string Key, string Title, string Body);
 /// <summary>v1.6.2 内置使用说明内容（离线可用；原设置页静态长说明迁移至此）。</summary>
 public static class HelpContent
 {
-    public const string Changelog = "v1.6.2  界面优化：设置页精简与内置使用说明、结果/翻译/历史窗美术升级、浅色/深色/跟随系统主题、新应用图标（扫描框 + 文字行）\n" +
+    public const string Changelog = "v1.6.3  热键修复：托盘右键菜单热键提示随实际配置同步（留空/冲突不显示）；热键录制修复数字键显示（如 Shift+4 不再显示 Shift+D4）、中文输入法拦截与 Alt 组合、Backspace/Delete 清空；保存前实时提示重复热键，系统占用提示包含动作名并保留原热键\n" +
+        "v1.6.2  界面优化：设置页精简与内置使用说明、结果/翻译/历史窗美术升级、浅色/深色/跟随系统主题、新应用图标（扫描框 + 文字行）\n" +
         "v1.6.1  设置页支持从 GitHub Release 下载/卸载离线 OCR 组件；本地 OCR 结果翻译前确认改为可关闭设置\n" +
         "v1.6.0  可选离线 OCR（PP-OCRv6 small + ONNX Runtime CPU）：组件校验、按需加载、本地错误、翻译前确认\n" +
         "v1.5.0  OCR 历史记录：默认关闭，仅记录成功原文/时间/来源动作，最多 50 条，独立 DPAPI 加密存储，托盘查看支持搜索/复制/删除/清空\n" +
@@ -77,7 +78,7 @@ public static class HelpContent
         new HelpSection("hotkeys", "热键", string.Join("\n", new[]
         {
             "• 默认热键：截图识别 F4、截图翻译 Shift+F4、重新识别上次区域 Ctrl+Alt+R、剪贴板图片识别 Ctrl+Shift+F4、划词翻译 Ctrl+Shift+D。",
-            "• 点击输入框后按下组合键即可修改；按 Esc 或清空输入框表示禁用该热键；托盘菜单入口始终可用。",
+            "• 点击输入框后按下组合键即可修改；设置页打开期间全局热键会临时暂停，保存或关闭设置页后恢复；按 Esc / Backspace / Delete 或清空输入框表示禁用该热键；数字键显示为 1、2 等实际按键名，Alt 组合与中文输入法下也可正常录制；重复热键会立即在下方提示；托盘菜单入口始终可用。",
             "• 保存时会校验内部重复与系统占用，失败会恢复旧热键注册与旧配置并给出原因。",
             "• 升级后新增动作的热键若与已有热键或系统冲突，仅禁用该新动作，其它热键与托盘入口仍可用。",
         })),

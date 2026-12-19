@@ -159,9 +159,12 @@ public partial class SettingsWindow : Window
         {
             MessageBox.Show($"导入失败：{applyError}", "OCR+",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+            _controller.SuspendHotkeysForSettings();
             return;
         }
         LoadConfig();
+        // 导入配置会立即注册新热键；设置页仍打开，重新暂停以免拦截后续按键录制
+        _controller.SuspendHotkeysForSettings();
         if (historyWasEnabled && !_controller.Config.EnableHistory && _controller.History.HasExistingData)
         {
             var clear = MessageBox.Show(
@@ -250,6 +253,7 @@ public partial class SettingsWindow : Window
         OcrActionStatus.Text = "";
         UpdateOcrProductInfo();
         UpdateFallbackHint();
+        UpdateHotkeyValidation();
     }
 
     /// <summary>按当前界面控件构建配置草稿（不修改运行中配置）。</summary>
@@ -626,23 +630,57 @@ draft.OcrProvider = provider;
     {
         e.Handled = true;
         var box = (TextBox)sender;
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var rawKey = e.Key;
+        var key = rawKey switch
+        {
+            Key.System => e.SystemKey,
+            Key.ImeProcessed => e.ImeProcessedKey,
+            Key.DeadCharProcessed => e.DeadCharProcessedKey,
+            _ => rawKey,
+        };
 
-        if (key == Key.Escape)
+        if (key is Key.Escape or Key.Back or Key.Delete)
         {
             box.Text = "";
+            UpdateHotkeyValidation();
             return;
         }
-        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
+        if (key is Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
             or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
             return; // 单独的修饰键不作为结果
+        if (e.IsRepeat) return;
 
-        var mods = new List<string>();
-        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) mods.Add("Ctrl");
-        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) mods.Add("Shift");
-        if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) mods.Add("Alt");
-        if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0) mods.Add("Win");
-        box.Text = mods.Count == 0 ? key.ToString() : string.Join("+", mods) + "+" + key;
+        var mods = Keyboard.Modifiers;
+        if (rawKey == Key.System) mods |= ModifierKeys.Alt; // Alt 组合在 WPF 中上报为 Key.System
+        string combo = HotkeyManager.FormatCombo(mods, key);
+        if (combo.Length == 0) return;
+        box.Text = combo;
+        UpdateHotkeyValidation();
+    }
+
+    private string? ValidateHotkeyDraft() => HotkeyManager.Validate(new[]
+    {
+        ("截图识别", ScreenshotHotkeyBox.Text.Trim()),
+        ("截图翻译", ScreenshotTranslateHotkeyBox.Text.Trim()),
+        ("重新识别上次区域", RepeatLastRegionHotkeyBox.Text.Trim()),
+        ("剪贴板图片识别", ClipboardHotkeyBox.Text.Trim()),
+        ("划词翻译", TranslateHotkeyBox.Text.Trim()),
+    });
+
+    private void UpdateHotkeyValidation()
+    {
+        if (HotkeyStatusText == null) return;
+        string? error = ValidateHotkeyDraft();
+        if (error == null)
+        {
+            HotkeyStatusText.Text = "";
+            HotkeyStatusText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            HotkeyStatusText.Text = error;
+            HotkeyStatusText.Visibility = Visibility.Visible;
+        }
     }
 
     // ---------- OCR 凭据验证 / 接口测试 ----------
@@ -893,6 +931,14 @@ draft.OcrProvider = provider;
         // 在草稿上编辑，提交成功前不修改运行中的配置
         var draft = BuildDraft();
 
+        string? hotkeyError = ValidateHotkeyDraft();
+        UpdateHotkeyValidation();
+        if (hotkeyError != null)
+        {
+            MessageBox.Show(hotkeyError, "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         if (draft.Ocr.EnableFallback && string.IsNullOrWhiteSpace(draft.Ocr.FallbackProfileId))
         {
             MessageBox.Show("已启用备用接口，请先选择备用产品。", "OCR+",
@@ -939,7 +985,9 @@ draft.OcrProvider = provider;
         // 热键校验（内部重复/系统冲突）与配置保存在这里统一处理；失败自动恢复旧注册与旧配置
         if (!_controller.TryApplySettings(draft, out var error))
         {
+            // 保存失败时 TryApplySettings 会恢复旧热键；设置页仍打开，重新暂停以免旧热键拦截录制
             MessageBox.Show(error, "OCR+", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _controller.SuspendHotkeysForSettings();
             return;
         }
         _themeSaved = true;
