@@ -17,6 +17,10 @@ public partial class SettingsWindow : Window
     private AppConfig _cfg => _controller.Config;
     private bool _loadingUi;
     private bool _ocrTestBusy;
+    private bool _localInstallBusy;
+    private CancellationTokenSource? _localInstallCts;
+    private string _localInstallMessage = "";
+    private long _lastInstallProgressTick;
     private bool _pendingClearHistory;
 
     private sealed class ProfileOption
@@ -44,6 +48,7 @@ public partial class SettingsWindow : Window
         // 关于区
         VersionText.Text = $"OCR+ v{AppInfo.Version}";
         ChangelogText.Text =
+            "v1.6.1  设置页支持从 GitHub Release 下载/卸载离线 OCR 组件；新增“本地 OCR 结果翻译前确认”开关（默认开启，可取消勾选避免每次弹窗）\n" +
             "v1.6.0  新增可选离线 OCR（PP-OCRv6 small + ONNX Runtime CPU）：断网、无需云端凭据，组件版本/模型 SHA-256 校验，未启用不加载模型；本地错误不自动上传或切换云端；本地 OCR 后翻译前先确认目标服务商，拒绝保留原文不发送；升级保留原服务商\n" +
             "v1.5.0  OCR 历史记录：默认关闭，仅记录成功识别的原文/时间/来源动作，最多 50 条，独立 DPAPI 加密存储，托盘查看支持搜索/复制/删除/清空，不进配置包或日志\n" +
             "v1.4.1  新增“重新识别上次区域”（默认 Ctrl+Alt+R，可改键/禁用），按内存中最近有效框选区域重新截取当前屏幕并执行普通 OCR；结果窗对有效屏幕区域结果显示“重新识别”\n" +
@@ -195,6 +200,7 @@ public partial class SettingsWindow : Window
         _loadingUi = true;
         try
         {
+            _localInstallMessage = "";
             string provider = OcrProfileCatalog.TryGetProvider(cfg.Ocr?.DefaultProfileId, out string p)
                 ? p
                 : OcrProfileCatalog.NormalizeProvider(cfg.OcrProvider) ?? "Baidu";
@@ -221,6 +227,7 @@ public partial class SettingsWindow : Window
             AutoCopyCb.IsChecked = cfg.AutoCopyAfterOcr;
             ShowProgressHintCb.IsChecked = cfg.ShowProgressHint;
             EnableHistoryCb.IsChecked = cfg.EnableHistory;
+            ConfirmLocalTranslationCb.IsChecked = cfg.ConfirmLocalOcrTranslation;
             AutoStartCb.IsChecked = cfg.AutoStart;
             _pendingClearHistory = false;
 
@@ -274,6 +281,7 @@ draft.OcrProvider = provider;
         draft.AutoCopyAfterOcr = AutoCopyCb.IsChecked == true;
         draft.ShowProgressHint = ShowProgressHintCb.IsChecked == true;
         draft.EnableHistory = EnableHistoryCb.IsChecked == true;
+        draft.ConfirmLocalOcrTranslation = ConfirmLocalTranslationCb.IsChecked == true;
         draft.AutoStart = AutoStartCb.IsChecked == true;
         draft.FirstRunDone = true;
         return draft;
@@ -306,6 +314,7 @@ draft.OcrProvider = provider;
         c.AutoCopyAfterOcr,
         c.ShowProgressHint,
         c.EnableHistory,
+        c.ConfirmLocalOcrTranslation,
         c.AutoStart,
     });
 
@@ -358,6 +367,7 @@ draft.OcrProvider = provider;
         if (_loadingUi || OcrProviderCb.SelectedIndex < 0) return;
 
         string provider = OcrProviderCb.SelectedIndex == 2 ? "Local" : OcrProviderCb.SelectedIndex == 1 ? "Tencent" : "Baidu";
+        _localInstallMessage = "";
         PopulateOcrProducts(provider, null);
         OcrActionStatus.Text = "";
         UpdateOcrProductInfo();
@@ -481,11 +491,20 @@ draft.OcrProvider = provider;
         if (def.Provider == "Local")
         {
             var info = LocalOcrComponent.Inspect();
+            bool dirExists = Directory.Exists(info.Directory);
             string state = info.Valid
                 ? $"已安装 v{info.ComponentVersion}（快速检查通过；完整版本/SHA-256 校验在「验证组件」、测试或识别时执行）"
                 : $"未安装或不可用：{info.Error}";
+            string installMsg = string.IsNullOrWhiteSpace(_localInstallMessage) ? "" : "\n" + _localInstallMessage;
             LocalOcrInfoText.Text =
-                $"离线 OCR 组件目录：{info.Directory}\n状态：{state}\n组件包含 component.json、3 个 ONNX 模型、许可文件与运行库；未安装组件不影响基础版使用云端 OCR。";
+                $"离线 OCR 组件目录：{info.Directory}\n状态：{state}\n组件包含 component.json、3 个 ONNX 模型、许可文件与运行库；未安装组件不影响基础版使用云端 OCR。{installMsg}";
+            InstallOfflineComponentBtn.Content = _localInstallBusy
+                ? "取消下载"
+                : (dirExists ? "重新下载安装组件" : "下载并安装组件");
+            InstallOfflineComponentBtn.IsEnabled = !_ocrTestBusy;
+            UninstallOfflineComponentBtn.IsEnabled = !_ocrTestBusy && !_localInstallBusy && dirExists;
+            ValidateOcrBtn.IsEnabled = !_ocrTestBusy && !_localInstallBusy;
+            TestOcrProfileBtn.IsEnabled = !_ocrTestBusy && !_localInstallBusy;
             OcrProductInfoText.Text =
                 $"接口：{def.Id}\n" +
                 "引擎：PaddleOCR PP-OCRv6 small + ONNX Runtime 1.32.0 CPU（完全本机离线，无网络调用）\n" +
@@ -649,6 +668,11 @@ draft.OcrProvider = provider;
         ClipboardProductCb.IsEnabled = !busy;
         FallbackEnableCb.IsEnabled = !busy;
         FallbackProductCb.IsEnabled = !busy && FallbackEnableCb.IsChecked == true;
+        if (InstallOfflineComponentBtn != null)
+            InstallOfflineComponentBtn.IsEnabled = !busy && !_localInstallBusy;
+        if (UninstallOfflineComponentBtn != null)
+            UninstallOfflineComponentBtn.IsEnabled = !busy && !_localInstallBusy &&
+                Directory.Exists(LocalOcrComponent.ResolveDirectory());
         if (statusText != null)
         {
             OcrActionStatus.Text = statusText;
@@ -658,7 +682,7 @@ draft.OcrProvider = provider;
 
     private async void ValidateOcr_Click(object sender, RoutedEventArgs e)
     {
-        if (_ocrTestBusy) return;
+        if (_ocrTestBusy || _localInstallBusy) return;
         if (OcrProductCb.SelectedItem is not OcrEndpointDefinition def)
         {
             OcrActionStatus.Text = "请先选择 OCR 产品接口";
@@ -691,7 +715,7 @@ draft.OcrProvider = provider;
 
     private async void TestOcrProfile_Click(object sender, RoutedEventArgs e)
     {
-        if (_ocrTestBusy) return;
+        if (_ocrTestBusy || _localInstallBusy) return;
         if (OcrProductCb.SelectedItem is not OcrEndpointDefinition def)
         {
             OcrActionStatus.Text = "请先选择 OCR 产品接口";
@@ -733,6 +757,79 @@ draft.OcrProvider = provider;
             SetOcrTestBusy(false);
             UpdateOcrLastTestStatus();
         }
+    }
+
+    // ---------- 离线 OCR 组件下载安装 / 卸载 ----------
+
+    private async void InstallOfflineComponent_Click(object sender, RoutedEventArgs e)
+    {
+        if (_localInstallBusy)
+        {
+            try { _localInstallCts?.Cancel(); } catch { }
+            return;
+        }
+        if (_ocrTestBusy) return;
+
+        _localInstallBusy = true;
+        _localInstallCts = new CancellationTokenSource();
+        _lastInstallProgressTick = 0;
+        _localInstallMessage = "准备下载离线 OCR 组件…";
+        UpdateOcrProductInfo();
+        try
+        {
+            // 释放可能已加载的本地 OCR 模型会话，避免文件占用
+            ProviderFactory.ResetCache();
+            _localInstallMessage = "正在连接 GitHub Release 下载离线 OCR 组件…";
+            UpdateOcrProductInfo();
+            var progress = new Progress<OfflineOcrInstallProgress>(p =>
+            {
+                if (!_localInstallBusy || _localInstallCts?.IsCancellationRequested == true) return;
+                long now = Environment.TickCount64;
+                bool done = p.TotalBytes > 0 && p.BytesReceived >= p.TotalBytes;
+                if (!done && now - _lastInstallProgressTick < 150) return;
+                _lastInstallProgressTick = now;
+                _localInstallMessage = p.TotalBytes > 0
+                    ? $"正在下载离线 OCR 组件：{p.BytesReceived / 1048576.0:F1} / {p.TotalBytes / 1048576.0:F1} MB（{p.BytesReceived * 100.0 / p.TotalBytes:F0}%）"
+                    : $"正在下载离线 OCR 组件：{p.BytesReceived / 1048576.0:F1} MB";
+                UpdateOcrProductInfo();
+            });
+            var result = await OfflineOcrInstaller.InstallAsync(progress, _localInstallCts.Token);
+            _localInstallMessage = result.Ok
+                ? "下载并安装成功：" + result.Message + " 请点击「验证组件」或「测试本地组件」确认。"
+                : (result.Cancelled ? "已取消下载安装。" : "安装失败：" + result.Message);
+        }
+        catch (Exception ex)
+        {
+            _localInstallMessage = "安装失败：" + ex.Message;
+        }
+        finally
+        {
+            _localInstallBusy = false;
+            try { _localInstallCts?.Dispose(); } catch { }
+            _localInstallCts = null;
+            UpdateOcrProductInfo();
+        }
+    }
+
+    private void UninstallOfflineComponent_Click(object sender, RoutedEventArgs e)
+    {
+        if (_localInstallBusy || _ocrTestBusy) return;
+        string dir = LocalOcrComponent.ResolveDirectory();
+        if (!Directory.Exists(dir))
+        {
+            _localInstallMessage = "未安装离线 OCR 组件。";
+            UpdateOcrProductInfo();
+            return;
+        }
+        var confirm = MessageBox.Show(
+            $"确定卸载离线 OCR 组件？\n\n将删除文件夹：\n{dir}\n\n（包含模型、运行库与许可文件；不会删除程序配置）\n基础版 OCRPlus.exe 仍可正常启动，已保存的本地 OCR 设置保持不变。",
+            "卸载离线 OCR 组件", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        ProviderFactory.ResetCache();
+        var result = OfflineOcrInstaller.Uninstall();
+        _localInstallMessage = result.Ok ? "离线 OCR 组件已卸载。" : "卸载失败：" + result.Message;
+        UpdateOcrProductInfo();
     }
 
     // ---------- 翻译测试连接 ----------

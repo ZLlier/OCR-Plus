@@ -433,6 +433,9 @@ public sealed class AppController : IDisposable
             "本地 OCR 翻译确认", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
 
+    internal static bool NeedsLocalOcrTranslationConfirmation(bool localOcrSource, AppConfig cfg)
+        => localOcrSource && cfg.ConfirmLocalOcrTranslation;
+
     internal static string TranslationProviderDisplayName(string? translateProvider) =>
         string.Equals(translateProvider, "Tencent", StringComparison.OrdinalIgnoreCase)
             ? "腾讯云机器翻译"
@@ -445,7 +448,7 @@ public sealed class AppController : IDisposable
     public bool TranslateText(string text, Rectangle? anchor, string? originLabel = null, string? originNotice = null,
         bool localOcrSource = false)
     {
-        if (localOcrSource)
+        if (NeedsLocalOcrTranslationConfirmation(localOcrSource, Config))
         {
             string targetName = TranslationProviderDisplayName(Config.TranslateProvider);
             bool confirmed;
@@ -453,6 +456,11 @@ public sealed class AppController : IDisposable
             catch { confirmed = false; }
             DiagLog.Log("translate_consent", errorCode: confirmed ? "accepted" : "declined");
             if (!confirmed) return false; // 不创建翻译窗、不发送原文
+        }
+        else if (localOcrSource)
+        {
+            // 用户在设置中明确关闭了本地 OCR 翻译确认：视为已同意发送到当前所选翻译服务商
+            DiagLog.Log("translate_consent", errorCode: "skipped_setting");
         }
         try
         {

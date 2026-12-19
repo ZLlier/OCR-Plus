@@ -33,6 +33,9 @@ public class AppConfig
     /// <summary>F4 OCR 历史记录开关（默认关闭；历史数据独立 DPAPI 文件保存，不进入导出包）。</summary>
     public bool EnableHistory { get; set; }
 
+    /// <summary>本地 OCR 结果翻译前是否弹窗确认目标服务商（默认开启；关闭后直接发送原文到所选翻译服务商）。</summary>
+    public bool ConfirmLocalOcrTranslation { get; set; } = true;
+
     /// <summary>首次运行标记：仅保存在本地内部配置中，不进入导出配置文件。</summary>
     public bool FirstRunDone { get; set; }
 
@@ -74,6 +77,7 @@ public class AppConfig
         ShowProgressHint = ShowProgressHint,
         AutoStart = AutoStart,
         EnableHistory = EnableHistory,
+        ConfirmLocalOcrTranslation = ConfirmLocalOcrTranslation,
         FirstRunDone = FirstRunDone,
     };
 }

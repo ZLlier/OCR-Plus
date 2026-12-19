@@ -89,6 +89,7 @@ public static class ConfigTransfer
         public bool AutoCopyAfterOcr { get; set; }
         public bool ShowProgressHint { get; set; }
         public bool EnableHistory { get; set; }
+        public bool ConfirmLocalOcrTranslation { get; set; } = true;
         public bool AutoStart { get; set; }
     }
 
@@ -104,6 +105,7 @@ public static class ConfigTransfer
         public bool AutoCopyAfterOcr { get; set; }
         public bool ShowProgressHint { get; set; }
         public bool EnableHistory { get; set; }
+        public bool ConfirmLocalOcrTranslation { get; set; } = true;
         public bool AutoStart { get; set; }
     }
 
@@ -348,6 +350,7 @@ public static class ConfigTransfer
         result.AutoCopyAfterOcr = imp.AutoCopyAfterOcr;
         result.ShowProgressHint = imp.ShowProgressHint;
         result.EnableHistory = imp.EnableHistory;
+        result.ConfirmLocalOcrTranslation = imp.ConfirmLocalOcrTranslation;
         result.AutoStart = imp.AutoStart;
         result.FirstRunDone = l.FirstRunDone;
 
@@ -407,6 +410,7 @@ public static class ConfigTransfer
         sb.AppendLine($"识别后自动复制：{OnOff(t.AutoCopyAfterOcr)}");
         sb.AppendLine($"显示识别进度提示：{OnOff(t.ShowProgressHint)}");
         sb.AppendLine($"保存 OCR 历史记录：{OnOff(t.EnableHistory)}（历史数据不进入配置包）");
+        sb.AppendLine($"本地 OCR 结果翻译前确认：{OnOff(t.ConfirmLocalOcrTranslation)}");
         sb.AppendLine($"密钥处理：{(includesCredentials ? "将替换为导入文件中的 API 凭据" : "保留本机现有 API 凭据")}");
         foreach (var n in notices)
             sb.AppendLine("注意：" + n);
@@ -553,6 +557,7 @@ public static class ConfigTransfer
         AutoCopyAfterOcr = c.AutoCopyAfterOcr,
         ShowProgressHint = c.ShowProgressHint,
         EnableHistory = c.EnableHistory,
+        ConfirmLocalOcrTranslation = c.ConfirmLocalOcrTranslation,
         AutoStart = c.AutoStart,
     };
 
@@ -585,6 +590,7 @@ public static class ConfigTransfer
         AutoCopyAfterOcr = c.AutoCopyAfterOcr,
         ShowProgressHint = c.ShowProgressHint,
         EnableHistory = c.EnableHistory,
+        ConfirmLocalOcrTranslation = c.ConfirmLocalOcrTranslation,
         AutoStart = c.AutoStart,
     };
 
@@ -600,6 +606,7 @@ public static class ConfigTransfer
         AutoCopyAfterOcr = p.AutoCopyAfterOcr,
         ShowProgressHint = p.ShowProgressHint,
         EnableHistory = p.EnableHistory,
+        ConfirmLocalOcrTranslation = p.ConfirmLocalOcrTranslation,
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };
@@ -616,6 +623,7 @@ public static class ConfigTransfer
         AutoCopyAfterOcr = p.AutoCopyAfterOcr,
         ShowProgressHint = p.ShowProgressHint,
         EnableHistory = p.EnableHistory,
+        ConfirmLocalOcrTranslation = p.ConfirmLocalOcrTranslation,
         AutoStart = p.AutoStart,
         FirstRunDone = false,
     };

@@ -37,7 +37,15 @@
                 <!-- 本地离线 OCR -->
                 <StackPanel x:Name="LocalOcrPanel" Margin="0,10,0,0" Visibility="Collapsed">
                     <TextBlock x:Name="LocalOcrInfoText" FontSize="12" Foreground="#555" TextWrapping="Wrap"/>
-                    <TextBlock Text="离线 OCR 只在本机识别，不上传图片、不需要云端凭据。首次验证/测试/识别时才校验组件并加载模型；缺少组件、版本不兼容、文件损坏或内存不足仅给出本地错误，不会自动切换到云端接口。"
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="InstallOfflineComponentBtn" Content="下载并安装组件" Style="{StaticResource FlatButton}"
+                                Background="#EEE" Height="28" Padding="10,3" Click="InstallOfflineComponent_Click"
+                                ToolTip="从 GitHub 仓库 Release 下载离线 OCR 组件包（OCRPlus-offline-ocr-1.0.0.zip），校验后安装到 offline-ocr 文件夹"/>
+                        <Button x:Name="UninstallOfflineComponentBtn" Content="卸载组件" Style="{StaticResource FlatButton}"
+                                Background="#EEE" Height="28" Padding="10,3" Margin="8,0,0,0" Click="UninstallOfflineComponent_Click"
+                                ToolTip="删除 offline-ocr 组件文件夹（模型/运行库/许可）；基础版仍可使用"/>
+                    </StackPanel>
+                    <TextBlock Text="离线 OCR 只在本机识别，不上传图片、不需要云端凭据。首次验证/测试/识别时才校验组件并加载模型；缺少组件、版本不兼容、文件损坏或内存不足仅给出本地错误，不会自动切换到云端接口。下载源为 GitHub 仓库 ZLlier/OCR-Plus 的 Release 最新版；下载后也会先校验组件版本、模型 SHA-256 与许可/运行库再安装。"
                                FontSize="11" Foreground="#999" Margin="0,6,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
 
@@ -133,8 +141,11 @@
                                 Click="TestTencentTranslate_Click" Background="#EEE"/>
                     </DockPanel>
                 </StackPanel>
-                <TextBlock Text="从本地离线 OCR 结果发起翻译时，会在发送原文前明确告知目标翻译服务商并请求确认；拒绝后保留原文，不发送任何翻译请求。"
-                           FontSize="11" Foreground="#999" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                <CheckBox x:Name="ConfirmLocalTranslationCb"
+                          Content="本地 OCR 结果翻译前提示目标服务商并确认（取消勾选后不再弹窗，直接发送原文翻译）"
+                          FontSize="12.5" Margin="0,10,0,2"/>
+                <TextBlock Text="默认开启：本地 OCR 结果发起翻译时，会在发送原文前明确告知目标翻译服务商并请求确认；拒绝后保留原文，不发送任何翻译请求。取消勾选后视为已同意将本地 OCR 原文发送到当前所选翻译服务商（百度翻译/腾讯云机器翻译），不再每次弹窗确认。划词翻译不经过本地 OCR，不受此选项影响。"
+                           FontSize="11" Foreground="#999" Margin="8,0,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </GroupBox>
 

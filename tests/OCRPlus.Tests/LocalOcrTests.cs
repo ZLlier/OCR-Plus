@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,10 +20,20 @@ public class LocalOcrTests : IDisposable
 {
     private readonly TempDirectory _dir = new();
     private readonly HttpClient _originalHttp = TencentCloudClient.Http;
+    private readonly HttpClient _originalInstallerHttp = OfflineOcrInstaller.Http;
+    private readonly string _originalInstallerUrl = OfflineOcrInstaller.DownloadUrl;
+
+    private sealed class SyncProgress<T> : IProgress<T>
+    {
+        public List<T> Items { get; } = new();
+        public void Report(T value) => Items.Add(value);
+    }
 
     public void Dispose()
     {
         TencentCloudClient.Http = _originalHttp;
+        OfflineOcrInstaller.Http = _originalInstallerHttp;
+        OfflineOcrInstaller.DownloadUrl = _originalInstallerUrl;
         ProviderFactory.ResetCache();
         OcrTestStatusStore.Clear();
         _dir.Dispose();
@@ -391,6 +403,146 @@ public class LocalOcrTests : IDisposable
         var local2 = ProviderFactory.CreateOcrProvider(cfg);
         Assert.NotSame(local, local2);
         ProviderFactory.ResetCache();
+    }
+
+    [Fact]
+    public async Task OfflineInstaller_DownloadValidateInstallReplaceUninstallAndErrors()
+    {
+        // 把测试用组件目录打成与正式包同结构的 zip（顶层 offline-ocr/）
+        string component = CreateDummyComponent();
+        var expected = new Dictionary<string, (long Size, string Sha256)>(_lastExpected);
+        string zipSource = Path.Combine(_dir.Path, "zipsrc");
+        string top = Path.Combine(zipSource, "offline-ocr");
+        CopyDirectory(component, top);
+        string zipPath = _dir.File("offline-ocr-test.zip");
+        ZipFile.CreateFromDirectory(zipSource, zipPath);
+        byte[] zipBytes = File.ReadAllBytes(zipPath);
+
+        OfflineOcrInstaller.DownloadUrl = "https://example.test/releases/latest/download/OCRPlus-offline-ocr-1.0.0.zip";
+        var handler = new FakeHttpHandler((req, url, _) =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(zipBytes) };
+            resp.Content.Headers.ContentLength = zipBytes.Length;
+            return Task.FromResult(resp);
+        });
+        OfflineOcrInstaller.Http = new HttpClient(handler);
+
+        string target = Path.Combine(_dir.Path, "installroot", "offline-ocr");
+        var progress = new SyncProgress<OfflineOcrInstallProgress>();
+        var ok = await OfflineOcrInstaller.InstallAsync(progress, CancellationToken.None, target, expected);
+        Assert.True(ok.Ok, ok.Message);
+        Assert.Contains("1.0.0", ok.Message);
+        Assert.Equal(target, ok.Directory);
+        Assert.NotEmpty(handler.Urls);
+        Assert.Contains("OCRPlus-offline-ocr-1.0.0.zip", handler.Urls[0]);
+        Assert.NotEmpty(progress.Items);
+        Assert.Contains(progress.Items, x => x.BytesReceived == zipBytes.Length);
+        Assert.True(LocalOcrComponent.ValidateCore(target, expected).Valid);
+        Assert.True(File.Exists(Path.Combine(target, "component.json")));
+        Assert.True(File.Exists(Path.Combine(target, "models", "a.onnx")));
+        Assert.False(Directory.Exists(target + ".old"));
+        // 无遗留暂存目录
+        Assert.DoesNotContain(Directory.GetDirectories(Path.GetDirectoryName(target)!),
+            d => Path.GetFileName(d).StartsWith("offline-ocr.staging-"));
+
+        // 损坏包（模型被篡改）不得覆盖已有组件
+        string badSource = Path.Combine(_dir.Path, "badsrc");
+        CopyDirectory(component, Path.Combine(badSource, "offline-ocr"));
+        string badModel = Path.Combine(badSource, "offline-ocr", "models", "a.onnx");
+        byte[] modelBytes = File.ReadAllBytes(badModel);
+        modelBytes[0] ^= 0xFF;
+        File.WriteAllBytes(badModel, modelBytes);
+        string badZipPath = _dir.File("bad.zip");
+        ZipFile.CreateFromDirectory(badSource, badZipPath);
+        byte[] badZipBytes = File.ReadAllBytes(badZipPath);
+        OfflineOcrInstaller.Http = new HttpClient(new FakeHttpHandler((_, _, _) =>
+        {
+            var resp = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(badZipBytes) };
+            resp.Content.Headers.ContentLength = badZipBytes.Length;
+            return Task.FromResult(resp);
+        }));
+        var bad = await OfflineOcrInstaller.InstallAsync(null, CancellationToken.None, target, expected);
+        Assert.False(bad.Ok);
+        Assert.Contains("校验失败", bad.Message);
+        Assert.True(LocalOcrComponent.ValidateCore(target, expected).Valid); // 旧组件仍完整
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(target)!, "component.json", SearchOption.AllDirectories));
+
+        // HTTP 404 给出明确下载失败提示
+        OfflineOcrInstaller.Http = new HttpClient(new FakeHttpHandler((_, _, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))));
+        var notFound = await OfflineOcrInstaller.InstallAsync(null, CancellationToken.None, target, expected);
+        Assert.False(notFound.Ok);
+        Assert.Contains("HTTP 404", notFound.Message);
+        Assert.Contains("GitHub Release", notFound.Message);
+
+        // 不安全路径 zip 被拒绝
+        string evilZip = _dir.File("evil.zip");
+        using (var za = ZipFile.Open(evilZip, ZipArchiveMode.Create))
+        {
+            var entry = za.CreateEntry("../evil.txt");
+            using var w = new StreamWriter(entry.Open());
+            w.Write("evil");
+        }
+        byte[] evilBytes = File.ReadAllBytes(evilZip);
+        OfflineOcrInstaller.Http = new HttpClient(new FakeHttpHandler((_, _, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(evilBytes) })));
+        var evil = await OfflineOcrInstaller.InstallAsync(null, CancellationToken.None, target, expected);
+        Assert.False(evil.Ok);
+        Assert.Contains("不安全路径", evil.Message);
+        Assert.False(File.Exists(Path.Combine(_dir.Path, "installroot", "evil.txt")));
+
+        // 卸载：删除组件目录；重复卸载返回未安装
+        var uninstall = OfflineOcrInstaller.Uninstall(target);
+        Assert.True(uninstall.Ok, uninstall.Message);
+        Assert.False(Directory.Exists(target));
+        var again = OfflineOcrInstaller.Uninstall(target);
+        Assert.True(again.Ok);
+        Assert.Contains("未安装", again.Message);
+
+        // 卸载接口拒绝非 offline-ocr 目录
+        string other = Path.Combine(_dir.Path, "other");
+        Directory.CreateDirectory(other);
+        Assert.False(OfflineOcrInstaller.Uninstall(other).Ok);
+    }
+
+    [Fact]
+    public void LocalTranslationConfirmSetting_DefaultTransferAndPolicy()
+    {
+        var cfg = ConfigService.CreateDefault();
+        Assert.True(cfg.ConfirmLocalOcrTranslation);
+        Assert.True(cfg.Clone().ConfirmLocalOcrTranslation);
+        Assert.True(AppController.NeedsLocalOcrTranslationConfirmation(true, cfg));
+        Assert.False(AppController.NeedsLocalOcrTranslationConfirmation(false, cfg));
+        var off = cfg.Clone();
+        off.ConfirmLocalOcrTranslation = false;
+        Assert.False(AppController.NeedsLocalOcrTranslationConfirmation(true, off));
+        Assert.False(off.Clone().ConfirmLocalOcrTranslation);
+
+        cfg.ConfirmLocalOcrTranslation = false;
+        string plain = _dir.File("confirm-off.json");
+        Assert.True(ConfigTransfer.Export(plain, cfg, false, null).Ok);
+        var imported = ConfigTransfer.Import(plain);
+        Assert.True(imported.Ok, imported.Message);
+        Assert.False(imported.Config!.ConfirmLocalOcrTranslation);
+        string summary = ConfigTransfer.BuildImportSummary(ConfigService.CreateDefault(), cfg, false, new List<string>());
+        Assert.Contains("本地 OCR 结果翻译前确认：关", summary);
+
+        // 旧导出 JSON 缺少该字段时使用默认开启
+        string oldJson = "{\"Format\":\"OCRPlusSettings\",\"Version\":1,\"Settings\":{\"ConfigVersion\":2,\"OcrProvider\":\"Baidu\",\"TranslateProvider\":\"Baidu\",\"Ocr\":{\"DefaultProfileId\":\"baidu.general-basic\"},\"Hotkeys\":{}}}";
+        string oldPath = _dir.File("old-no-confirm.json");
+        File.WriteAllText(oldPath, oldJson, new UTF8Encoding(false));
+        var oldImported = ConfigTransfer.Import(oldPath);
+        Assert.True(oldImported.Ok, oldImported.Message);
+        Assert.True(oldImported.Config!.ConfirmLocalOcrTranslation);
+    }
+
+    private static void CopyDirectory(string source, string dest)
+    {
+        Directory.CreateDirectory(dest);
+        foreach (string file in Directory.GetFiles(source))
+            File.Copy(file, Path.Combine(dest, Path.GetFileName(file)), overwrite: true);
+        foreach (string dir in Directory.GetDirectories(source))
+            CopyDirectory(dir, Path.Combine(dest, Path.GetFileName(dir)));
     }
 }
 

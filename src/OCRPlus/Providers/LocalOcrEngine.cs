@@ -135,21 +135,41 @@ internal sealed class LocalOcrEngine : ILocalOcrEngine
 
     /// <summary>
     /// 预加载组件自带的新版 MSVC 运行库（旧版 Windows 的 System32\msvcp140.dll 可能过旧，
-    /// 无法初始化新版 ONNX Runtime 原生库）。必须在加载 onnxruntime.dll 之前调用。
+    /// 无法初始化新版 ONNX Runtime 原生库）。必须先于加载 onnxruntime.dll 调用。
+    /// 先复制到进程缓存目录再加载，避免锁住 offline-ocr 组件目录中的运行库文件，从而支持运行中卸载/重装组件。
     /// </summary>
     private static void PreloadMsvcRuntime(string componentDirectory)
     {
+        string cacheDir = Path.Combine(Path.GetTempPath(), "OCRPlus", "runtime-14.44.35208");
+        try { Directory.CreateDirectory(cacheDir); } catch { }
         foreach (string rel in LocalOcrComponent.RequiredRuntimeFiles)
         {
+            string? source = null;
+            try { source = LocalOcrComponent.ModelPath(componentDirectory, rel); } catch { }
+            if (string.IsNullOrWhiteSpace(source) || !File.Exists(source)) continue;
+            string fileName = Path.GetFileName(rel);
+            string cached = Path.Combine(cacheDir, fileName);
             try
             {
-                string path = LocalOcrComponent.ModelPath(componentDirectory, rel);
-                if (File.Exists(path)) NativeLibrary.Load(path);
+                var srcInfo = new FileInfo(source);
+                bool needCopy = !File.Exists(cached) || new FileInfo(cached).Length != srcInfo.Length;
+                if (needCopy)
+                {
+                    string tmp = cached + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    File.Copy(source, tmp, overwrite: true);
+                    try { File.Move(tmp, cached, overwrite: true); }
+                    catch
+                    {
+                        try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    }
+                }
+                if (File.Exists(cached) && NativeLibrary.TryLoad(cached, out _)) continue;
             }
             catch
             {
-                // 若系统已有足够新的运行库则忽略；否则后续加载会给出本地错误
+                // 缓存复制/加载失败时回退为直接加载组件目录文件
             }
+            try { NativeLibrary.Load(source); } catch { /* 后续 ONNX Runtime 加载会给出本地错误 */ }
         }
     }
 

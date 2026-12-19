@@ -663,3 +663,82 @@ dotnet test OCRPlus.sln -c Release
 1. **源码回退**：`git checkout 3657a89 -- .`（或 `git revert` 本次提交）恢复到 F5a 文档状态（主程序仍为 v1.5.0 F4 `ac89353`）；可删除新增 `src/OCRPlus/Providers/LocalOcrComponent.cs`、`LocalOcrEngine.cs`、`LocalOcrProvider.cs`、`tests/OCRPlus.Tests/LocalOcrTests.cs`、`LocalOcrModelTests.cs`、`docs/offline-ocr-install.md`、`docs/offline-ocr-component/`、`scripts/build-offline-component.ps1`；保留 F5a 的 `docs/offline-ocr-evaluation.md`、`docs/offline-ocr-samples/`、`docs/offline-ocr-results.json`。
 2. **发布包/组件回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v160`、`OCR_run_v160_nocomp` 及组件构建目录 `OCR_f5a_eval\built` 可在确认后删除；基础版与组件本就是独立文件，删除 `offline-ocr\` 即卸载组件。
 3. **配置与密钥**：未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。F5b 未新增配置字段，`ConfigVersion` 仍为 2；**注意**：若用户已保存 `local.ppocrv6` 为默认/场景接口后再回退到不识别该 ID 的旧版（v1.5.0 及更早），旧版会因“未知的 OCR 接口 ID：local.ppocrv6”拒绝加载配置（需先在旧版恢复窗口导入或重置，或手动改回 `baidu.general-basic`/`tencent.general-basic`）；回退前建议先导出配置备份。组件目录与运行库删除后不影响基础版启动。
+
+---
+
+## 九、v1.6.1（离线 OCR 组件在线下载/卸载 + 本地 OCR 翻译确认开关）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.6.0 F5b（commit `3254bc5`）
+- 目标：按用户追加要求完成两项增强：① 离线 OCR 组件下载源设为 GitHub 仓库 `ZLlier/OCR-Plus` 的 Release，设置页增加下载安装与卸载按钮；② 本地 OCR 结果翻译前的确认弹窗增加设置项，可关闭后不再每次弹出
+- 交付结论：代码、文档、自动化测试、隔离构建与 UI 冒烟已完成；未执行正式发布，`publish/` 仍为 v1.2.9 未动。
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 需求① | 设置页本地 OCR 面板新增「下载并安装组件」/「重新下载安装组件」/「取消下载」与「卸载组件」按钮；默认下载源固定为 `https://github.com/ZLlier/OCR-Plus/releases/latest/download/OCRPlus-offline-ocr-1.0.0.zip`（仓库 `ZLlier/OCR-Plus` Release 最新版资产）；下载后校验组件版本/模型/运行库/许可 SHA-256 再安装，失败不破坏已有组件；支持运行中卸载 |
+| 需求② | 设置项 `ConfirmLocalOcrTranslation`（默认开启）：关闭后本地 OCR 结果翻译不再弹窗，直接打开翻译窗并发送原文到当前所选翻译服务商；默认开启保持原有确认流程；旧配置缺少字段默认开启；配置导出/导入/摘要包含该设置 |
+| 未纳入 | 真正的 GitHub Release 资产创建/上传（需用户测试确认后按发布流程执行）；离线组件版本仍为 1.0.0（模型/运行配置不变） |
+
+### 2. 变更清单与行为说明
+
+新增：
+
+- `src/OCRPlus/Services/OfflineOcrInstaller.cs`：
+  - 下载源常量 `GitHubRepo = "ZLlier/OCR-Plus"`、`AssetFileName = "OCRPlus-offline-ocr-1.0.0.zip"`、`DefaultDownloadUrl = https://github.com/ZLlier/OCR-Plus/releases/latest/download/OCRPlus-offline-ocr-1.0.0.zip`；环境变量 `OCRPLUS_OFFLINE_COMPONENT_URL` 可覆盖（镜像/内网/测试）。
+  - `InstallAsync`：校验 URL；下载到临时 zip（5 分钟超时、最大 128MB、流式进度 `OfflineOcrInstallProgress`、支持取消）；安全解压到目标同级暂存目录（拒绝绝对路径/`..` 目录穿越，解压上限 256MB）；要求压缩包内含 `offline-ocr/component.json`；调用生产 `LocalOcrComponent.ValidateCore` 校验版本 1.0.0/apiVersion 1/minApp 1.6.0、3 个模型 SHA-256、全部清单文件、许可与运行库；通过后若已有组件先改名备份，再移动新组件到目标目录（失败恢复旧组件），旧备份清理；失败/取消清理临时 zip 与暂存目录。
+  - `ChooseTargetDirectory`：已有组件则更新其所在位置；否则优先可写的 exe 同级 `offline-ocr`，不可写则 `%APPDATA%\OCRPlus\offline-ocr`。
+  - `Uninstall`：仅允许删除已知安装位置/名为 `offline-ocr` 的目录；删除整个组件目录；失败提示退出程序或手动删除。
+  - 诊断/错误消息不涉及密钥；无新增第三方依赖（使用 `HttpClient` + `ZipArchive`）。
+- 自动化测试（`LocalOcrTests.cs` 新增 2 项）：`OfflineInstaller_DownloadValidateInstallReplaceUninstallAndErrors`（FakeHttpHandler 提供 zip：下载/进度/校验/安装/替换；篡改模型 zip 校验失败且不破坏旧组件；HTTP 404 明确提示；恶意路径 zip 拒绝；卸载及重复卸载；拒绝非 offline-ocr 目录）；`LocalTranslationConfirmSetting_DefaultTransferAndPolicy`（默认开启、Clone、策略函数、导出/导入关闭值、摘要、旧 JSON 缺字段默认开启）。
+
+修改：
+
+- `src/OCRPlus/OCRPlus.csproj`：版本 `1.6.0` → `1.6.1`。
+- `src/OCRPlus/Services/AppConfig.cs`：新增 `ConfirmLocalOcrTranslation`（默认 `true`），`Clone` 同步。
+- `src/OCRPlus/Services/ConfigTransfer.cs`：`PortableSettings`/`PortableConfig` 新增 `ConfirmLocalOcrTranslation`（默认 `true`）；导出/导入/旧格式转换/`PrepareApply` 同步；导入摘要新增“本地 OCR 结果翻译前确认：开/关”。
+- `src/OCRPlus/AppController.cs`：新增 `NeedsLocalOcrTranslationConfirmation(localOcrSource, cfg)`；`TranslateText` 仅当本地来源且该设置为 true 时调用确认框；关闭时写诊断日志 `translate_consent`=`skipped_setting` 并直接继续翻译；默认开启行为与原 v1.6.0 一致（拒绝返回 false、保留原文、不发送请求）。
+- `src/OCRPlus/Providers/LocalOcrEngine.cs`：`PreloadMsvcRuntime` 改为先把组件 `runtime/` 下的 4 个 MSVC 运行库 DLL 复制到 `%TEMP%\OCRPlus\runtime-14.44.35208\` 再从缓存加载，避免锁住 `offline-ocr\runtime\` 文件，从而支持程序运行中卸载/重装组件；复制失败仍回退直接加载组件文件。
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：
+  - 本地 OCR 面板新增 `InstallOfflineComponentBtn`（未安装显示「下载并安装组件」，已安装显示「重新下载安装组件」，下载中显示「取消下载」）、`UninstallOfflineComponentBtn`（未安装或测试/安装中禁用）；面板说明下载源与校验流程；状态/进度写入本地组件信息区（按 150ms 节流显示 MB/百分比）；下载安装前 `ProviderFactory.ResetCache()` 释放模型；卸载前确认框（说明将删除的文件夹与基础版仍可用）并 `ResetCache()`；安装/卸载后刷新组件状态与按钮。
+  - 翻译区新增 `ConfirmLocalTranslationCb`（默认勾选）+ 说明文字（关闭后视为同意直接发送原文到当前翻译服务商；划词翻译不受影响）；草稿/应用/规范化 JSON 同步；更新日志新增 v1.6.1。
+  - `SetOcrTestBusy`、验证/测试按钮处理增加 `_localInstallBusy` 互斥保护；切换服务商/加载配置时清理本地安装提示。
+- `README.md`、`docs/offline-ocr-install.md`：补充程序内下载安装/卸载、GitHub Release 资产要求、环境变量覆盖、翻译确认开关说明。
+- 测试更新：`LocalOcrTests.cs` 新增 2 项后总数 370；`LocalOcrModelTests.cs` 真实模型回归保持通过。
+
+#### 2.1 行为说明
+
+1. **下载安装流程**：设置页「本地 OCR（离线）」→「下载并安装组件」→ 下载 `OCRPlus-offline-ocr-1.0.0.zip`（GitHub Release 最新版资产）→ 校验组件版本/清单/模型/运行库/许可 SHA-256 → 安装到 `offline-ocr\`；下载中可点「取消下载」；校验失败或下载失败不会覆盖现有组件；成功后需再点「验证组件/测试本地组件」并保存设置。
+2. **卸载流程**：设置页「卸载组件」→ 确认 → 释放本地 OCR 会话 → 删除 `offline-ocr\` 文件夹；基础版 exe 仍可启动，配置不改动；运行库改为从临时缓存加载，因此模型已加载过也可在运行中卸载（本次 UI 冒烟已实测）。
+3. **检查更新/重新安装**：已安装时按钮为「重新下载安装组件」，重复下载校验通过后替换旧组件目录。
+4. **翻译确认开关**：默认开启（保持既有隐私确认）；关闭并保存后，本地 OCR 结果翻译（截图翻译/结果窗翻译）直接打开翻译窗发送原文，不再每次弹窗；该决定随配置导出/导入，旧配置/旧导出缺字段默认开启；划词翻译不经过本地 OCR，行为不变。
+5. **真实下载前提**：当前 GitHub 仓库尚无 Release（API 查询返回 `[]`），需在用户测试确认后按发布流程创建 Release 并上传 `OCRPlus-offline-ocr-1.0.0.zip` 资产；在此之前点击下载会返回“HTTP 404，请确认 GitHub Release 已发布并上传 ...”。测试使用环境变量指向本地 HTTP 模拟资产验证完整流程。
+
+### 3. 验证
+
+- 环境：Windows 10 专业版 10.0.19045 x64；i7-8550U 4C/8T；15.9 GiB；.NET SDK 8.0.424；ONNX Runtime 1.32.0；无真实云端 Key。
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 3 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2 + `ClipboardServiceTests.cs` xUnit1031 ×1；无新增警告）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 370 / 失败 0 / 跳过 0**（v1.6.0 的 368 → +2）。
+- 真实模型回归（环境变量门控）：正式组件 + `LocalOcrModelTests` 仍通过（60/60 样本、CER 1.28%、P95 1147ms、0 失败；运行库缓存改法未影响识别）。
+- 隔离发布：`D:\Mine\Code\Zcode\OCR_run_v161\OCRPlus.exe`（单文件自包含，**79,250,873 字节**，SHA-256 `649d3ec2fb58da3a92998bb8203f7020115590aa7ab33835418789369fb523b4`）；目录含 `offline-ocr\` 组件与同版 `OCRPlus-offline-ocr-1.0.0.zip`（27,440,471 字节，SHA-256 未变 `186adc7d…00d41525`）。
+- UI 冒烟（隔离 v1.6.1，启动本地 HTTP 服务模拟 GitHub Release 资产并通过 `OCRPLUS_OFFLINE_COMPONENT_URL` 指向）：**39 PASS / 0 FAIL**——设置版本 v1.6.1/更新日志、选择本地 OCR 后初始未安装/下载按钮存在/卸载按钮存在但禁用/翻译确认默认开启；点击「下载并安装组件」→ 进度与成功状态 → `offline-ocr\component.json` 存在、状态 v1.0.0、按钮变「重新下载安装组件」、卸载按钮可用；验证组件通过、测试本地组件通过（加载模型与运行库）；点击「卸载组件」→ 确认框说明正确 → 点击是 → 提示已卸载、`offline-ocr\` 文件夹在运行中被删除、状态未安装；再次下载安装成功；取消勾选翻译确认并保存 → 解密配置 `local.ppocrv6` + `ConfirmLocalOcrTranslation=false`；剪贴板中文样本本地 OCR 成功；点击结果窗「翻译」→ 不再弹确认框、直接打开翻译窗；进程存活、无 crash.log。
+- 无组件基础版冒烟：**5 PASS / 0 FAIL**（仅 exe 启动、已有配置不弹首导、缺少组件返回本地错误、存活、无 crash.log）。
+- 重启/单实例检查：**7 PASS / 0 FAIL**（含版本 v1.6.1、不弹首导、单实例提示与退出、无 crash.log）。
+- 说明：`publish/` 未触碰（仍 v1.2.9）；根目录 `OCRPlus-settings.json` 未读取/修改；测试用 HTTP 服务仅本机回环临时使用。
+
+### 4. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **真实 GitHub Release 下载**：仓库当前无 Release/资产；真实 GitHub 最新版资产下载未执行（UI 冒烟用本地 HTTP 服务 + 环境变量覆盖验证下载/安装/校验/卸载全流程及 404 提示文案）。需在按发布流程创建 GitHub Release 并上传 `OCRPlus-offline-ocr-1.0.0.zip` 后，用真实地址再点一次下载验收；国内网络访问 GitHub 的稳定性未测。
+2. **取消下载 UI**：下载中按钮变「取消下载」与 `CancellationToken` 路径已实现，但 UI 冒烟本地回环下载过快，未实际点击取消验证中途取消后的临时文件清理（单元测试覆盖了取消异常到结果对象，未单独 UI 测）。
+3. **默认开启确认框的 v1.6.1 UI 复测**：v1.6.1 冒烟验证了设置默认勾选、关闭后不弹窗直开翻译窗；默认勾选时的实际弹窗流程沿用 v1.6.0 UI 冒烟与 `NeedsLocalOcrTranslationConfirmation(true, 默认配置)=true` 单元测试，未在 v1.6.1 单独再点一次弹窗。
+4. **关闭确认后的真实云端翻译成功**：无真实翻译凭据；UI 冒烟只验证不弹窗且翻译窗正常打开（随后显示缺少配置错误），未验证真实云端翻译成功返回。
+5. **已有组件覆盖安装/并发**：替换安装逻辑与旧组件保留/失败恢复由单元测试（含损坏包不覆盖）覆盖；未实测“本地 OCR 正在识别时并发点击重新下载安装/卸载”的并发场景（UI 层在设置页单线程操作且操作前释放缓存）。
+6. **`%APPDATA%\OCRPlus\offline-ocr` 安装/卸载路径**：选择逻辑与卸载白名单已实现，未在 exe 目录不可写的真实环境下 UI 实测。
+7. **既有未验证项**：物理断网整机验收、真实低内存、MSVC 许可正式复核、C# 引擎真实复杂截图质量、`local.ppocrv6` 回退旧版配置注意事项等（见第八、七章）。
+
+### 5. 回退步骤
+
+1. **源码回退**：`git checkout 3254bc5 -- .`（或 `git revert` 本次提交）恢复到 v1.6.0 F5b；可删除 `src/OCRPlus/Services/OfflineOcrInstaller.cs`；`LocalOcrEngine.cs` 运行库预加载改回从组件目录加载；`SettingsWindow` 移除本地组件安装/卸载按钮与翻译确认复选框；`README.md`/`docs/offline-ocr-install.md` 回退对应说明。
+2. **发布包/组件回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v161`、`OCR_run_v161_nocomp` 可在确认后删除；离线组件格式未变（仍 1.0.0），可与 v1.6.0 exe 互用（minAppVersion=1.6.0）。
+3. **配置与密钥**：未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。配置仍为 `ConfigVersion = 2`，仅新增可选 `ConfirmLocalOcrTranslation`（默认 true）；回退到 v1.6.0 会忽略该字段并恢复“每次确认”行为；`local.ppocrv6` 回退到 v1.5.0 及更早版本的兼容注意事项同第八章。
