@@ -876,3 +876,17 @@ dotnet test OCRPlus.sln -c Release
 未验证项沿用第 5 节（系统主题运行中自动跟随实拍、历史/进度深色实拍、标题栏拖拽自动化、768p 小屏、真实 GitHub Release 下载、真实云端翻译成功、历史窗缩放等）；另外自定义滚动条滑块拖拽拖动未自动化（滚轮滚动已实机验证）。
 
 回退：本次整改提交位于 `v1.6.2` 最终提交；回退到整改前版本可 `git checkout 488d04a -- .` 并删除 `tests/OCRPlus.Tests/SettingsLayoutTests.cs`；其余回退注意同第 6 节。`publish/` 仍未动（v1.2.9）。
+
+### 8. v1.6.2 正式发布与清理（2026-12-19 晚）
+
+用户确认“好准备发布。处理完之后收拾一下项目的过程缓存文件，清理一下。”后执行正式发布：
+
+- **正式发布包**：运行 `scripts\publish.bat` 更新 `publish\`；`publish\OCRPlus.exe` **79,356,513 字节**，SHA-256 `7599bfd254bc4fa246075c9de23294c837558cc4bee3349e9c614c3c50307b5a`；文件版本 1.6.2.0，ProductVersion `1.6.2+853047a530892968dc2431186101716d049faf42`。`publish\config.json`（806 字节，mtime 未变）与 `publish\config.json.bak`（774 字节，mtime 未变）未被读取或修改；清理发布目录时移除了 dotnet publish 产生的 `onnxruntime.lib` / `onnxruntime_providers_shared.lib` 两个非必需导入库及旧 `crash.log`，保留 `OCRPlus.pdb`。
+- **发布前复核**：将 `publish\OCRPlus.exe` 复制到全新临时目录（无配置、无组件）执行完整 UI 冒烟：**47 PASS / 0 FAIL**（首启引导、设置 v1.6.2、主题、帮助窗口、本地组件本地 HTTP 模拟下载/安装/验证/测试/运行中卸载/重装、翻译确认关闭、剪贴板本地 OCR、翻译直开窗；无 crash.log），确认正式发布 exe 可直接工作。
+- **GitHub Release**：创建公开 Release `OCR+ v1.6.2`（tag `v1.6.2` → commit `853047a`）：https://github.com/ZLlier/OCR-Plus/releases/tag/v1.6.2
+  - 资产 `OCRPlus.exe`：79,356,513 字节，GitHub API digest `sha256:7599bfd254bc4fa246075c9de23294c837558cc4bee3349e9c614c3c50307b5a`（与本地发布 exe 一致）
+  - 资产 `OCRPlus-offline-ocr-1.0.0.zip`：27,440,471 字节，SHA-256 `186adc7d9a39301c001d2f3c67fa8798154d2dd1bc9a8aac68fdecde00d41525`（与本地一致；文件名固定，供设置页下载）
+  - `releases/latest` API 返回 v1.6.2，两个资产 state=uploaded、大小与摘要均正确。
+- **网络验证限制（如实记录）**：本机 `api.github.com` 可访问（Release 创建/上传/查询成功），但直接访问 `github.com` 的 Release 下载地址（`/releases/latest/download/...`）多次出现连接超时/重置，未能从本机实际下载浏览器端资产；GitHub 存储端完整性以 API 返回的 sha256 digest 校验为准。设置页内置下载使用同一 `github.com` 最新版地址，若用户所在网络无法直连 GitHub，下载按钮可能超时失败；可用浏览器/代理访问 Release 手动下载 zip，或用 `OCRPLUS_OFFLINE_COMPONENT_URL` 指向镜像/内网地址；后续可考虑增加镜像/重试小迭代。
+- **过程缓存清理**：删除仓库外旧隔离构建/测试目录 `OCR_run_v130_c1`、`OCR_run_v131`、`OCR_run_v140`、`OCR_run_v140_fix`、`OCR_run_v141`、`OCR_run_v150`、`OCR_run_v160`、`OCR_run_v160_nocomp`、`OCR_run_v161`、`OCR_run_v161_nocomp`、`OCR_run_v162`、`OCR_run_v162_fix`、`OCR_run_v162_fix_nocomp`、`OCR_run_v162_nocomp`、`OCR_publish_check`，以及原型评测缓存 `OCR_f5a_eval`（657MB，`.venv`/probe/built；最终评测脚本副本与结果已在 `docs/offline-ocr-samples/evaluate.py`、`docs/offline-ocr-evaluation.md`、`docs/offline-ocr-results.json` 保留）；删除仓库内 `src/OCRPlus/bin|obj`、`tests/OCRPlus.Tests/bin|obj` 构建缓存；删除临时目录中本轮及前几轮的 `ocrplus*`、`v162*`、`f5b*`、`v1xx` 冒烟脚本/截图/日志/本地 HTTP 临时目录及 `%TEMP%\OCRPlus` 运行库缓存。保留：`publish\config.json`、`publish\config.json.bak`、根目录 `OCRPlus-settings.json`（用户文件，未读取/未修改）、`OCR_baseline_v1.2.9` 基线备份（275KB）。`git status` 工作区干净（仅忽略的 publish/ 与用户导出文件）。
+- **未验证沿用**：真实浏览器端 GitHub 下载（网络限制见上）、运行中系统主题自动跟随实拍、历史/进度深色实拍、标题栏/滚动条拖拽自动化、768p 小屏、真实云端翻译成功等。
