@@ -18,3 +18,8 @@ crash.log
 *.user
 *.suo
 *.swp
+
+# Internal docs (private, never commit)
+HANDOVER.md
+OCRPlus-执行报告.md
+OCRPlus-迭代需求.md
