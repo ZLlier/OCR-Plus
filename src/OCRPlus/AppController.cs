@@ -38,6 +38,8 @@ public sealed class AppController : IDisposable
     private readonly OcrService _ocrService = new();
     private readonly TranslationService _translationService = new();
     private readonly ScreenshotRegionService _screenshotRegion;
+    private readonly Func<string, bool> _confirmTranslationUpload;
+    private readonly Func<AppConfig, ITranslateProvider> _translateProviderFactory;
     private SettingsWindow? _settingsWindow;
     private HistoryWindow? _historyWindow;
     private TranslateWindow? _translateWindow;
@@ -56,14 +58,18 @@ public sealed class AppController : IDisposable
     public HistoryService History { get; }
 
     public AppController()
-        : this(new ScreenshotRegionService(), new HistoryService())
+        : this(new ScreenshotRegionService(), new HistoryService(), null, null)
     {
     }
 
-    internal AppController(ScreenshotRegionService screenshotRegion, HistoryService? history = null)
+    internal AppController(ScreenshotRegionService screenshotRegion, HistoryService? history = null,
+        Func<string, bool>? confirmTranslationUpload = null,
+        Func<AppConfig, ITranslateProvider>? translateProviderFactory = null)
     {
         _screenshotRegion = screenshotRegion ?? throw new ArgumentNullException(nameof(screenshotRegion));
         History = history ?? new HistoryService();
+        _confirmTranslationUpload = confirmTranslationUpload ?? DefaultConfirmTranslationUpload;
+        _translateProviderFactory = translateProviderFactory ?? ProviderFactory.CreateTranslateProvider;
     }
 
     public void Start()
@@ -417,23 +423,54 @@ public sealed class AppController : IDisposable
     /// 翻译窗为单例复用：每次直接更新内容，从根上避免多窗口并存/旧内容残留。
     /// originLabel/originNotice 仅用于截图翻译显示 OCR 来源与备用切换说明。
     /// </summary>
-    public void TranslateText(string text, Rectangle? anchor, string? originLabel = null, string? originNotice = null)
+    private static bool DefaultConfirmTranslationUpload(string providerName)
     {
+        return MessageBox.Show(
+            "本地 OCR 只在本机识别，不会上传图片。" + Environment.NewLine + Environment.NewLine +
+            $"继续翻译会把识别出的原文发送给「{providerName}」在线翻译服务。" + Environment.NewLine +
+            "选择「否」将保留原文，不发送任何翻译请求。" + Environment.NewLine + Environment.NewLine +
+            "是否同意发送原文并继续翻译？",
+            "本地 OCR 翻译确认", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    }
+
+    internal static string TranslationProviderDisplayName(string? translateProvider) =>
+        string.Equals(translateProvider, "Tencent", StringComparison.OrdinalIgnoreCase)
+            ? "腾讯云机器翻译"
+            : "百度翻译";
+
+    /// <summary>
+    /// 翻译一段文本并显示在翻译窗。返回 false 表示未启动翻译（本地 OCR 来源被用户拒绝联网上传，或出现异常）；
+    /// 本地 OCR 来源在发送原文前会明确告知目标翻译服务商并取得用户确认，拒绝时不发送任何请求、保留原文。
+    /// </summary>
+    public bool TranslateText(string text, Rectangle? anchor, string? originLabel = null, string? originNotice = null,
+        bool localOcrSource = false)
+    {
+        if (localOcrSource)
+        {
+            string targetName = TranslationProviderDisplayName(Config.TranslateProvider);
+            bool confirmed;
+            try { confirmed = _confirmTranslationUpload(targetName); }
+            catch { confirmed = false; }
+            DiagLog.Log("translate_consent", errorCode: confirmed ? "accepted" : "declined");
+            if (!confirmed) return false; // 不创建翻译窗、不发送原文
+        }
         try
         {
             if (_translateWindow == null)
             {
-                _translateWindow = new TranslateWindow(this);
+                _translateWindow = new TranslateWindow(this, _translateProviderFactory);
                 _translateWindow.Closed += (_, _) => _translateWindow = null;
             }
             DiagLog.Log("translate_request", length: text.Length);
             _ = _translateWindow.ShowWithAsync(text, anchor, originLabel, originNotice);
+            return true;
         }
         catch (Exception ex)
         {
             DiagLog.Log("translate_request", errorCode: ex.GetType().Name);
             MessageBox.Show("翻译失败，请重试", "OCR+",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
         }
     }
 
@@ -577,9 +614,18 @@ public sealed class AppController : IDisposable
 
         if (ShouldTranslateAfterOcr(context.Action, result.Outcome))
         {
-            // 截图翻译：成功后只打开翻译窗，传递完整原文，不自动写剪贴板
-            TranslateText(result.Text, context.Anchor,
-                $"OCR：{result.ProviderDisplayName}", result.FallbackNotice);
+            // 截图翻译：成功后只打开翻译窗，传递完整原文，不自动写剪贴板；
+            // 若 OCR 来自本地离线引擎，发送前先确认联网翻译；拒绝时保留原文（结果窗）且不发送请求
+            bool localSource = OcrProfileCatalog.IsLocalProfile(result.ProfileId);
+            bool started = TranslateText(result.Text, context.Anchor,
+                $"OCR：{result.ProviderDisplayName}", result.FallbackNotice, localOcrSource: localSource);
+            if (!started && localSource)
+            {
+                Action? repeatAction = context.Action != OcrActionKind.ClipboardOcr && context.Anchor is not null
+                    ? RepeatLastRegion
+                    : null;
+                new ResultWindow(this).ShowText(result.Text, context.Anchor, result, repeatAction);
+            }
             return;
         }
 
@@ -755,6 +801,8 @@ public sealed class AppController : IDisposable
         _selectionCts?.Cancel();
         _ocrService.Dispose();
         _translationService.Dispose();
+        // 释放本地 OCR 模型会话等缓存
+        ProviderFactory.ResetCache();
         _hotkeySet?.Dispose();
         _hotkeys?.Dispose();
         _tray?.Dispose();
@@ -769,5 +817,6 @@ public sealed class AppController : IDisposable
         _hotkeyHost?.Dispose();
         _ocrService.Dispose();
         _translationService.Dispose();
+        ProviderFactory.ResetCache();
     }
 }

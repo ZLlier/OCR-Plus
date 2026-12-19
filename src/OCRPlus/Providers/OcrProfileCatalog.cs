@@ -39,6 +39,9 @@ public static class OcrProfileCatalog
     public const string TencentGeneralAccurate = "tencent.general-accurate";
     public const string TencentGeneralFast = "tencent.general-fast";
 
+    /// <summary>F5b：可选离线 OCR 组件（本地 ONNX Runtime，不依赖云端凭据）。</summary>
+    public const string LocalPpOcrV6 = "local.ppocrv6";
+
     private const string VerifiedDate = "2026-12-18";
     private const string BaiduBillingUrl = "https://ai.baidu.com/ai-doc/OCR/9k3h7xuv6";
     private const string TencentBillingUrl = "https://cloud.tencent.com/document/product/866/17619";
@@ -201,6 +204,24 @@ public static class OcrProfileCatalog
             },
             AvailabilityNote = "腾讯云 API 概览将 GeneralFastOCR 列在“仅老客户续费相关接口”下，新账号开通可用性以控制台为准（待账号实测）",
         },
+        new()
+        {
+            Id = LocalPpOcrV6,
+            Provider = "Local",
+            DisplayName = "PP-OCRv6 small（离线）",
+            Purpose = "断网/无需云端凭据的本机文字识别；不上传图片，不产生云端费用",
+            Languages = "中英文与常见标点（PP-OCRv6 small 内置字符表，支持简体中文/英文混排）",
+            SupportsCoordinates = false,
+            PermissionRequirement = "无需云端凭据；需安装独立的 offline-ocr 组件（含模型、许可与运行库），程序会校验组件版本与完整性",
+            BillingUrl = "",
+            DocumentationUrl = "",
+            VerifiedDate = "2026-12-19",
+            Endpoint = "",
+            ApiVersion = "",
+            DefaultRegion = "",
+            AllowedParams = Array.Empty<string>(),
+            AvailabilityNote = "F5b 本地 OCR：模型随可选组件提供（Apache-2.0），按需加载；缺少组件/内存不足/识别失败只返回本地错误，不会自动上传图片或切换到云端接口",
+        },
     };
 
     public static IReadOnlyList<OcrEndpointDefinition> All => Definitions;
@@ -244,30 +265,39 @@ public static class OcrProfileCatalog
         return false;
     }
 
-    /// <summary>旧版 OcrProvider 值（Baidu / Tencent，忽略大小写）映射到默认内置接口 ID。</summary>
+    /// <summary>旧版 OcrProvider 值（Baidu / Tencent）或内置服务商名映射到默认内置接口 ID。</summary>
     public static string? ForProvider(string? provider)
     {
         return NormalizeProvider(provider) switch
         {
             "Baidu" => BaiduGeneralBasic,
             "Tencent" => TencentGeneralBasic,
+            "Local" => LocalPpOcrV6,
             _ => null,
         };
     }
 
-    /// <summary>把服务商名规范化为 Baidu / Tencent；无法识别返回 null。</summary>
+    /// <summary>把服务商名规范化为 Baidu / Tencent / Local；无法识别返回 null。</summary>
     public static string? NormalizeProvider(string? provider)
     {
         if (string.Equals(provider, "Baidu", StringComparison.OrdinalIgnoreCase)) return "Baidu";
         if (string.Equals(provider, "Tencent", StringComparison.OrdinalIgnoreCase)) return "Tencent";
+        if (string.Equals(provider, "Local", StringComparison.OrdinalIgnoreCase)) return "Local";
         return null;
     }
+
+    public static bool IsLocalProvider(string? provider) =>
+        string.Equals(NormalizeProvider(provider), "Local", StringComparison.Ordinal);
+
+    public static bool IsLocalProfile(string? profileId) =>
+        TryGet(profileId, out var def) && def.Provider == "Local";
 
     public static string ProviderDisplayName(string? provider) =>
         NormalizeProvider(provider) switch
         {
             "Baidu" => "百度智能云",
             "Tencent" => "腾讯云",
+            "Local" => "本地 OCR",
             _ => provider ?? "",
         };
 

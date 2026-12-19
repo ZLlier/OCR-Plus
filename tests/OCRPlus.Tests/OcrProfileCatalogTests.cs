@@ -29,9 +29,12 @@ public class OcrProfileCatalogTests : IDisposable
         var baidu = OcrProfileCatalog.ForProviderList("Baidu");
         var tencent = OcrProfileCatalog.ForProviderList("Tencent");
 
-        Assert.Equal(7, all.Count);
+        Assert.Equal(8, all.Count);
         Assert.Equal(4, baidu.Count);
         Assert.Equal(3, tencent.Count);
+        var local = OcrProfileCatalog.ForProviderList("Local");
+        Assert.Single(local);
+        Assert.Equal(OcrProfileCatalog.LocalPpOcrV6, local[0].Id);
         Assert.True(baidu.Count >= 3);
         Assert.True(tencent.Count >= 2);
         Assert.Equal(all.Count, all.Select(d => d.Id).Distinct().Count());
@@ -41,12 +44,22 @@ public class OcrProfileCatalogTests : IDisposable
         foreach (var d in all)
         {
             Assert.False(string.IsNullOrWhiteSpace(d.Id));
-            Assert.True(d.Provider is "Baidu" or "Tencent");
+            Assert.True(d.Provider is "Baidu" or "Tencent" or "Local");
             Assert.False(string.IsNullOrWhiteSpace(d.DisplayName));
             Assert.False(string.IsNullOrWhiteSpace(d.Purpose));
             Assert.False(string.IsNullOrWhiteSpace(d.Languages));
             Assert.False(string.IsNullOrWhiteSpace(d.PermissionRequirement));
             Assert.False(string.IsNullOrWhiteSpace(d.AvailabilityNote));
+            if (d.Provider == "Local")
+            {
+                Assert.Equal("2026-12-19", d.VerifiedDate);
+                Assert.Equal("", d.BillingUrl);
+                Assert.Equal("", d.DocumentationUrl);
+                Assert.Empty(d.AllowedParams);
+                Assert.Equal("", d.Endpoint);
+                Assert.Contains("不上传", d.Purpose + d.AvailabilityNote);
+                continue;
+            }
             Assert.Equal("2026-12-18", d.VerifiedDate);
             Assert.StartsWith("https://", d.BillingUrl);
             Assert.StartsWith("https://", d.DocumentationUrl);
@@ -84,6 +97,7 @@ public class OcrProfileCatalogTests : IDisposable
         Assert.Equal(OcrProfileCatalog.BaiduGeneralBasic, OcrProfileCatalog.ForProvider("Baidu"));
         Assert.Equal(OcrProfileCatalog.BaiduGeneralBasic, OcrProfileCatalog.ForProvider("baidu"));
         Assert.Equal(OcrProfileCatalog.TencentGeneralBasic, OcrProfileCatalog.ForProvider("Tencent"));
+        Assert.Equal(OcrProfileCatalog.LocalPpOcrV6, OcrProfileCatalog.ForProvider("Local"));
         Assert.Null(OcrProfileCatalog.ForProvider("Other"));
 
         Assert.Equal(new[]
@@ -101,12 +115,20 @@ public class OcrProfileCatalogTests : IDisposable
             OcrProfileCatalog.TencentGeneralFast,
         }, OcrProfileCatalog.ForProviderList("Tencent").Select(d => d.Id).ToArray());
 
+        Assert.Equal(new[] { OcrProfileCatalog.LocalPpOcrV6 },
+            OcrProfileCatalog.ForProviderList("Local").Select(d => d.Id).ToArray());
         Assert.Empty(OcrProfileCatalog.ForProviderList("Unknown"));
         Assert.Equal("Baidu", OcrProfileCatalog.NormalizeProvider("BAIDU"));
         Assert.Equal("Tencent", OcrProfileCatalog.NormalizeProvider("tencent"));
+        Assert.Equal("Local", OcrProfileCatalog.NormalizeProvider("local"));
         Assert.Null(OcrProfileCatalog.NormalizeProvider("Aliyun"));
         Assert.Equal("百度智能云", OcrProfileCatalog.ProviderDisplayName("Baidu"));
         Assert.Equal("腾讯云", OcrProfileCatalog.ProviderDisplayName("Tencent"));
+        Assert.Equal("本地 OCR", OcrProfileCatalog.ProviderDisplayName("Local"));
+        Assert.Equal("本地 OCR · PP-OCRv6 small（离线）", OcrProfileCatalog.FullDisplayName(OcrProfileCatalog.LocalPpOcrV6));
+        Assert.True(OcrProfileCatalog.IsLocalProfile(OcrProfileCatalog.LocalPpOcrV6));
+        Assert.False(OcrProfileCatalog.IsLocalProfile(OcrProfileCatalog.BaiduGeneralBasic));
+        Assert.True(OcrProfileCatalog.IsLocalProvider("Local"));
     }
 
     [Theory]
@@ -227,7 +249,8 @@ public class OcrProfileCatalogTests : IDisposable
             var cfg = ConfigFor(def.Id);
             var provider = ProviderFactory.CreateOcrProvider(cfg);
             Assert.Equal(def.Id, provider.ProfileId);
-            if (def.Provider == "Tencent") Assert.IsType<TencentOcrProvider>(provider);
+            if (def.Provider == "Local") Assert.IsType<LocalOcrProvider>(provider);
+            else if (def.Provider == "Tencent") Assert.IsType<TencentOcrProvider>(provider);
             else Assert.IsType<BaiduOcrProvider>(provider);
             Assert.Same(provider, ProviderFactory.CreateOcrProvider(cfg));
         }

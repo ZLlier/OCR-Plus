@@ -19,9 +19,11 @@ public static class OcrTestStatusStore
     public static string BuildKey(OcrEndpointDefinition def, AppConfig cfg)
     {
         var c = ConfigMigration.Normalize(cfg.Clone()).Config ?? cfg;
-        string creds = def.Provider == "Tencent"
-            ? (c.Tencent.SecretId ?? "") + "\u0000" + (c.Tencent.SecretKey ?? "")
-            : (c.Baidu.OcrApiKey ?? "") + "\u0000" + (c.Baidu.OcrSecretKey ?? "");
+        string creds = def.Provider == "Local"
+            ? ""
+            : def.Provider == "Tencent"
+                ? (c.Tencent.SecretId ?? "") + "\u0000" + (c.Tencent.SecretKey ?? "")
+                : (c.Baidu.OcrApiKey ?? "") + "\u0000" + (c.Baidu.OcrSecretKey ?? "");
         string raw = string.Join("\u0000",
             def.Id, def.Provider, def.Endpoint, def.ApiVersion, def.DefaultRegion,
             string.Join(",", def.AllowedParams), creds);
@@ -99,7 +101,7 @@ public static class OcrTestStatusStore
             bool fallbackChanged = !a.Ocr.EnableFallback ||
                 !string.Equals(a.Ocr.FallbackProfileId, d.Ocr.FallbackProfileId, StringComparison.Ordinal);
             bool fallbackCredsChanged = CredentialsChangedFor(a, d, fallbackDef.Provider);
-            if (fallbackChanged || fallbackCredsChanged)
+            if (fallbackDef.Provider != "Local" && (fallbackChanged || fallbackCredsChanged))
             {
                 if (!StatusPassed(fallbackDef, d)) return blockMessage;
             }
@@ -112,6 +114,7 @@ public static class OcrTestStatusStore
         string? oldProfileId, string? newProfileId)
     {
         if (string.IsNullOrWhiteSpace(newProfileId)) return false;
+        if (def.Provider == "Local") return false; // 离线组件无云端凭据/计费；缺少组件时允许保存并由本地错误提示
         bool idChanged = !string.Equals(oldProfileId, newProfileId, StringComparison.Ordinal);
         bool credsChanged = CredentialsChangedFor(a, d, def.Provider);
         if (!idChanged && !credsChanged) return false;
@@ -119,9 +122,11 @@ public static class OcrTestStatusStore
     }
 
     private static bool CredentialsChangedFor(AppConfig a, AppConfig d, string provider) =>
-        provider == "Tencent"
-            ? a.Tencent.SecretId != d.Tencent.SecretId || a.Tencent.SecretKey != d.Tencent.SecretKey
-            : a.Baidu.OcrApiKey != d.Baidu.OcrApiKey || a.Baidu.OcrSecretKey != d.Baidu.OcrSecretKey;
+        provider == "Local"
+            ? false
+            : provider == "Tencent"
+                ? a.Tencent.SecretId != d.Tencent.SecretId || a.Tencent.SecretKey != d.Tencent.SecretKey
+                : a.Baidu.OcrApiKey != d.Baidu.OcrApiKey || a.Baidu.OcrSecretKey != d.Baidu.OcrSecretKey;
 
     private static bool StatusPassed(OcrEndpointDefinition def, AppConfig d) =>
         Get(BuildKey(def, d)) is { Passed: true };

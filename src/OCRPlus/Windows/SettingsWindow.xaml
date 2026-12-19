@@ -34,6 +34,13 @@
                                FontSize="11" Foreground="#999" Margin="0,8,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
 
+                <!-- 本地离线 OCR -->
+                <StackPanel x:Name="LocalOcrPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="LocalOcrInfoText" FontSize="12" Foreground="#555" TextWrapping="Wrap"/>
+                    <TextBlock Text="离线 OCR 只在本机识别，不上传图片、不需要云端凭据。首次验证/测试/识别时才校验组件并加载模型；缺少组件、版本不兼容、文件损坏或内存不足仅给出本地错误，不会自动切换到云端接口。"
+                               FontSize="11" Foreground="#999" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+
                 <!-- 产品接口 -->
                 <DockPanel Margin="0,12,0,0">
                     <TextBlock Text="产品接口" VerticalAlignment="Center" FontSize="13"/>
@@ -126,6 +133,8 @@
                                 Click="TestTencentTranslate_Click" Background="#EEE"/>
                     </DockPanel>
                 </StackPanel>
+                <TextBlock Text="从本地离线 OCR 结果发起翻译时，会在发送原文前明确告知目标翻译服务商并请求确认；拒绝后保留原文，不发送任何翻译请求。"
+                           FontSize="11" Foreground="#999" Margin="0,10,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </GroupBox>
 

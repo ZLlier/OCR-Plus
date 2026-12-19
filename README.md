@@ -1,6 +1,6 @@
 # OCR+ — 轻量屏幕 OCR / 划词翻译小工具
 
-参考天若OCR的思路，用现代技术栈（C# .NET 8 + WPF）重做的轻量常驻托盘工具：**全局热键截图识别文字、截图翻译、剪贴板图片识别、划词翻译**，支持百度 / 腾讯两家的 OCR 与翻译接口，可按场景选择并配置备用接口。
+参考天若OCR的思路，用现代技术栈（C# .NET 8 + WPF）重做的轻量常驻托盘工具：**全局热键截图识别文字、截图翻译、剪贴板图片识别、划词翻译**，支持百度 / 腾讯两家的 OCR 与翻译接口，可按场景选择并配置备用接口；另提供**可选的本地离线 OCR 组件**（不需要云端凭据、不上传图片）。
 
 - 单文件便携 exe，双击即用，无需安装运行时
 - 常驻系统托盘，全部功能由热键 / 托盘菜单触发
@@ -77,6 +77,15 @@
 - 历史文件损坏或目录不可写时，OCR 仍正常完成并展示结果，同时通过托盘提示“历史记录保存失败”；损坏文件不会被静默覆盖，可在设置或历史窗口确认清空后恢复。
 - 清空会同时删除历史主文件及其 `.tmp` / `.bak` 临时/备份文件（程序不自动生成历史备份）。
 
+## 本地离线 OCR（v1.6.0 / F5b）
+
+- **独立可选组件**：基础版继续保持单文件 `OCRPlus.exe`（不安装组件也能正常启动和使用云端 OCR）；离线 OCR 需要另外安装 `OCRPlus-offline-ocr-1.0.0.zip`（解压得到 `offline-ocr\` 放在 exe 同级目录，或 `%APPDATA%\OCRPlus\offline-ocr\`）。组件含 3 个 PP-OCRv6/PP-OCRv4 ONNX 模型、运行库、许可文件和 `component.json` 清单；安装与卸载说明见 [`docs/offline-ocr-install.md`](docs/offline-ocr-install.md)。
+- **按需加载与校验**：启动/未选择本地 OCR 时不校验、不加载模型；进入「设置 → OCR 识别 → 服务商：本地 OCR（离线）」后可点「验证组件」（校验组件版本、模型 SHA-256，不加载模型不联网）和「测试本地组件」（用内置样图做一次本地识别，无费用）。识别时再次校验组件完整性并按需加载 ONNX 会话；切换回云端服务商、配置变更或退出程序时释放模型会话。
+- **只在本机识别**：本地 OCR 不需要任何云端凭据、不包含网络调用，也不会自动上传图片；缺少组件、组件版本不兼容、文件损坏、可用内存不足或识别失败均返回明确的本地错误，本地错误不会触发云端备用接口。支持普通截图（F4）、截图翻译（Shift+F4）、剪贴板识别（Ctrl+Shift+F4）和固定区域重复识别（Ctrl+Alt+R）。
+- **升级保留原服务商**：已有配置升级后默认 OCR 接口不变，只有手动选择「本地 OCR（离线）」并保存才会切换；配置导出/导入会保留本地接口选择，历史记录数据仍独立保存。
+- **本地 OCR 后翻译需确认**：本地 OCR 只覆盖识别环节。由本地 OCR 结果发起翻译（截图翻译或结果窗「翻译」/Ctrl+T）时，程序会在发送原文前明确提示目标翻译服务商（百度翻译 / 腾讯云机器翻译）并请求确认；选择「否」保留原文、不发送任何翻译请求。划词翻译（Ctrl+Shift+D）仍直接使用所选云端翻译服务。
+- **模型与质量基线**：使用 PaddleOCR PP-OCRv6 small 检测/识别 + PP-OCRv4 方向分类 + ONNX Runtime 1.32.0 CPU；检测输入长边上限 960（与 F5a 选定配置一致）。F5a 固定 60 张 1920×1080 样本的 C# 引擎复测：总体字符错误率 1.28%、预热后 P50 810ms / P95 1147ms、0 失败（详细见 [`docs/offline-ocr-evaluation.md`](docs/offline-ocr-evaluation.md) 与 `docs/offline-ocr-results.json`）。合成样本与真实截图差异、物理断网验收等限制见 F5a 报告与执行报告。
+
 ## 首次使用
 
 1. 启动后弹出引导页，点击按钮直达服务商申请页：
@@ -84,7 +93,7 @@
    - **腾讯云 OCR**：https://console.cloud.tencent.com/ocr
    - **百度翻译**：https://api.fanyi.baidu.com/manage/developer
    - **腾讯云翻译**：https://console.cloud.tencent.com/tmt
-2. 在设置中填写 Key（OCR 与翻译的服务商可分别选择，如 OCR 用百度、翻译用腾讯）。
+2. 在设置中填写 Key（OCR 与翻译的服务商可分别选择，如 OCR 用百度、翻译用腾讯）。若只需离线识别，可在设置中把 OCR 服务商选为「本地 OCR（离线）」并安装可选离线组件（见上文与 `docs/offline-ocr-install.md`），无需填写云端 OCR Key。
    OCR 需先选择**服务商**，再选择该服务商下的**产品接口**（内置百度 4 个、腾讯云 3 个通用识别产品，详见 `docs/ocr-provider-catalog.md`）。
    可先点击「验证凭据」检查 Key 是否可用；确认要切换产品后点击「测试此接口」，按提示确认可能计费后，用内置文字样图实际调用所选产品，测试通过后才能保存为默认接口。
 
@@ -109,6 +118,7 @@
 
 ## 升级说明
 
+- **v1.6.0 / F5b**：新增可选本地离线 OCR（PP-OCRv6 small + ONNX Runtime CPU，独立 `offline-ocr\` 组件，版本/模型 SHA-256 校验，未启用不加载模型）；设置页新增「本地 OCR（离线）」服务商、组件状态与验证/测试；本地错误只在本机提示，不会自动上传或切换云端；本地 OCR 结果翻译前会明确告知目标翻译服务商并确认，拒绝后保留原文不发送请求；单文件基础版未安装/卸载组件后仍可启动；升级保留原服务商，配置模型无需新必填字段。
 - **v1.5.0 / F4**：新增默认关闭的 OCR 历史记录；开启后托盘查看最近 50 条，支持内存搜索/复制/单条删除/清空；仅记录成功识别的原文、时间与来源动作；独立 DPAPI 加密文件、不进配置导出包和诊断日志；关闭时询问清除或保留；损坏/不可写不影响 OCR 并提示保存失败。
 - **v1.4.1 / F3**：新增“重新识别上次区域”（默认 `Ctrl+Alt+R`，可改键/禁用），只在进程内存保留最近有效框选区域与显示器布局；重启/布局或缩放变化/越界时要求重新框选；重复操作重新抓取当前屏幕并执行普通 OCR；有效屏幕区域的结果窗增加“重新识别”按钮（剪贴板结果不显示）。配置无新必填字段，旧配置缺少该热键时默认 `Ctrl+Alt+R`。
 - **v1.4.0 / R3、F1、F2**：新增默认 OCR 产品上的分场景接口（截图/剪贴板继承默认或单独指定）与可选备用接口（仅限已核实的额度/配额错误码，最多切换一次）；结果窗新增原文预览、合并换行/撤销合并与快捷键；新增截图翻译热键 `Shift+F4`（可改键/留空禁用）；翻译窗显示原文总字数并支持超过 100 字展开/收起、复制原文、失败重试翻译；新增可选的延迟识别进度提示（默认关闭，可在设置中开启，保留静默习惯）；诊断日志增加接口 ID 与鉴权/测试/识别分类。详细核验记录与未实测缺口见 `docs/ocr-provider-catalog.md` 与执行报告。
@@ -165,8 +175,11 @@ src/OCRPlus/
 │   └── ClipboardService.cs       # 剪贴板读写（重试、序号检测、写入反馈）
 ├── Providers/                    # 服务商可插拔层
 │   ├── IOcrProvider.cs / ITranslateProvider.cs / ProviderException.cs
-│   ├── OcrProfileCatalog.cs      # 内置 OCR 产品目录：ID/用途/语言/坐标/权限/文档与计费链接/参数白名单（R1/R2）
+│   ├── OcrProfileCatalog.cs      # 内置 OCR 产品目录：ID/用途/语言/坐标/权限/文档与计费链接/参数白名单（R1/R2/F5b 本地产品）
 │   ├── BaiduOcrProvider.cs / TencentOcrProvider.cs
+│   ├── LocalOcrComponent.cs      # F5b 离线组件定位/版本/模型与文件 SHA-256 校验（component.json）
+│   ├── LocalOcrEngine.cs         # F5b C# 本地 OCR 推理流水线（PP-OCRv6 det/rec + cls，ONNX Runtime CPU）
+│   ├── LocalOcrProvider.cs       # F5b 本地 IOcrProvider（按需加载/释放、本地错误、无云端调用）
 │   ├── BaiduTranslateProvider.cs / TencentTranslateProvider.cs
 │   ├── TencentCloudClient.cs     # 腾讯云 TC3-HMAC-SHA256 签名客户端
 │   └── ProviderFactory.cs        # 按接口配置/凭据复用服务商 + 语言方向工具
@@ -180,7 +193,13 @@ src/OCRPlus/
     ├── ConfigImportFlow          # 导入配置共享交互流程
     └── SettingsWindow / FirstRunWindow / PasswordDialog
 docs/ocr-provider-catalog.md      # R2/R3 官方文档核验记录、参数/备用允许清单、未实测缺口
-tests/OCRPlus.Tests/              # xUnit 自动化测试（模拟服务商/HTTP，无需真实 Key）
+docs/offline-ocr-evaluation.md    # F5a 离线 OCR 技术验证（模型/许可/阈值/样本/指标/限制）
+docs/offline-ocr-install.md       # F5b 离线 OCR 可选组件离线安装/卸载/许可说明
+docs/offline-ocr-samples/         # F5a 固定 60 张样本 + reference.json + 渲染/评测脚本
+docs/offline-ocr-component/       # 组件打包用第三方许可与 MSVC 运行库说明
+scripts/build-offline-component.ps1 # 生成 offline-ocr 组件目录与 zip（校验模型哈希）
+docs/offline-ocr-results.json     # F5a 选定配置逐样本结果（Python 原型）
+tests/OCRPlus.Tests/              # xUnit 自动化测试（模拟服务商/HTTP/组件，无需真实 Key）
 ```
 
 ## 扩展新服务商 / 新功能

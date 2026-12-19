@@ -34,6 +34,7 @@ public partial class SettingsWindow : Window
 
         OcrProviderCb.Items.Add("百度智能云");
         OcrProviderCb.Items.Add("腾讯云");
+        OcrProviderCb.Items.Add("本地 OCR（离线）");
         TranslateProviderCb.Items.Add("百度翻译");
         TranslateProviderCb.Items.Add("腾讯云机器翻译");
         InitializeProfileOptions();
@@ -43,6 +44,7 @@ public partial class SettingsWindow : Window
         // 关于区
         VersionText.Text = $"OCR+ v{AppInfo.Version}";
         ChangelogText.Text =
+            "v1.6.0  新增可选离线 OCR（PP-OCRv6 small + ONNX Runtime CPU）：断网、无需云端凭据，组件版本/模型 SHA-256 校验，未启用不加载模型；本地错误不自动上传或切换云端；本地 OCR 后翻译前先确认目标服务商，拒绝保留原文不发送；升级保留原服务商\n" +
             "v1.5.0  OCR 历史记录：默认关闭，仅记录成功识别的原文/时间/来源动作，最多 50 条，独立 DPAPI 加密存储，托盘查看支持搜索/复制/删除/清空，不进配置包或日志\n" +
             "v1.4.1  新增“重新识别上次区域”（默认 Ctrl+Alt+R，可改键/禁用），按内存中最近有效框选区域重新截取当前屏幕并执行普通 OCR；结果窗对有效屏幕区域结果显示“重新识别”\n" +
             "v1.4.0  分场景 OCR 接口（截图/剪贴板）与可选备用接口、智能合并换行/撤销、截图翻译、结果窗布局与快捷键、翻译窗原文预览/重试、可选的延迟识别进度提示\n" +
@@ -196,7 +198,7 @@ public partial class SettingsWindow : Window
             string provider = OcrProfileCatalog.TryGetProvider(cfg.Ocr?.DefaultProfileId, out string p)
                 ? p
                 : OcrProfileCatalog.NormalizeProvider(cfg.OcrProvider) ?? "Baidu";
-            OcrProviderCb.SelectedIndex = provider == "Tencent" ? 1 : 0;
+            OcrProviderCb.SelectedIndex = provider == "Local" ? 2 : provider == "Tencent" ? 1 : 0;
             UpdateOcrPanelVisibility();
             PopulateOcrProducts(provider, cfg.Ocr?.DefaultProfileId);
 
@@ -243,7 +245,7 @@ public partial class SettingsWindow : Window
     private AppConfig BuildDraft()
     {
         var draft = _cfg.Clone();
-        string provider = OcrProviderCb.SelectedIndex == 1 ? "Tencent" : "Baidu";
+        string provider = OcrProviderCb.SelectedIndex == 2 ? "Local" : OcrProviderCb.SelectedIndex == 1 ? "Tencent" : "Baidu";
         var selectedDef = OcrProductCb.SelectedItem as OcrEndpointDefinition;
         string profileId = selectedDef?.Id
             ?? OcrProfileCatalog.ForProvider(provider)
@@ -311,9 +313,12 @@ draft.OcrProvider = provider;
 
     private void UpdateOcrPanelVisibility()
     {
-        bool isBaidu = OcrProviderCb.SelectedIndex != 1;
+        bool isBaidu = OcrProviderCb.SelectedIndex == 0;
+        bool isTencent = OcrProviderCb.SelectedIndex == 1;
+        bool isLocal = OcrProviderCb.SelectedIndex == 2;
         BaiduOcrPanel.Visibility = isBaidu ? Visibility.Visible : Visibility.Collapsed;
-        TencentOcrPanel.Visibility = isBaidu ? Visibility.Collapsed : Visibility.Visible;
+        TencentOcrPanel.Visibility = isTencent ? Visibility.Visible : Visibility.Collapsed;
+        LocalOcrPanel.Visibility = isLocal ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateTranslatePanelVisibility()
@@ -352,7 +357,7 @@ draft.OcrProvider = provider;
         UpdateOcrPanelVisibility();
         if (_loadingUi || OcrProviderCb.SelectedIndex < 0) return;
 
-        string provider = OcrProviderCb.SelectedIndex == 1 ? "Tencent" : "Baidu";
+        string provider = OcrProviderCb.SelectedIndex == 2 ? "Local" : OcrProviderCb.SelectedIndex == 1 ? "Tencent" : "Baidu";
         PopulateOcrProducts(provider, null);
         OcrActionStatus.Text = "";
         UpdateOcrProductInfo();
@@ -422,11 +427,19 @@ draft.OcrProvider = provider;
 
         string fbDisplay = OcrProfileCatalog.FullDisplayName(draft.Ocr.FallbackProfileId);
         bool cross = OcrProfileResolver.IsCrossProviderFallback(draft);
-        string text =
-            $"备用接口：{fbDisplay}。切换时会把当前图片再次发送给该接口，可能产生额外费用；" +
-            "仅对已核实的额度/配额错误码生效，每个任务最多切换一次。";
-        if (cross)
-            text += "\n备用接口与当前主接口/场景接口属于不同服务商，切换时图片将再次上传给该服务商；保存前会要求确认。";
+        string text;
+        if (OcrProfileCatalog.IsLocalProfile(draft.Ocr.FallbackProfileId))
+        {
+            text = $"备用接口：{fbDisplay}（本机离线）。切换不会上传图片、不产生云端费用；" +
+                   "本地识别错误不会触发云端回退，仅当主接口返回已核实额度/配额错误码时最多切换一次。";
+        }
+        else
+        {
+            text = $"备用接口：{fbDisplay}。切换时会把当前图片再次发送给该接口，可能产生额外费用；" +
+                   "仅对已核实的额度/配额错误码生效，每个任务最多切换一次。";
+            if (cross)
+                text += "\n备用接口与当前主接口/场景接口属于不同服务商，切换时图片将再次上传给该服务商；保存前会要求确认。";
+        }
 
         var providers = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in OcrProfileResolver.ResolveEffectivePrimaryIds(draft))
@@ -455,6 +468,40 @@ draft.OcrProvider = provider;
             OcrProductInfoText.Text = "";
             OcrLastTestText.Text = "最近测试状态：未测试";
             OcrLastTestText.Foreground = System.Windows.Media.Brushes.Gray;
+            return;
+        }
+
+        ValidateOcrBtn.Content = "验证凭据";
+        TestOcrProfileBtn.Content = "测试此接口";
+        ValidateOcrBtn.ToolTip = "仅验证凭据有效性，不执行识别";
+        TestOcrProfileBtn.ToolTip = "使用内置文字样图实际调用所选产品，可能计费";
+        OcrBillingBtn.Visibility = Visibility.Visible;
+        OcrDocBtn.Visibility = Visibility.Visible;
+
+        if (def.Provider == "Local")
+        {
+            var info = LocalOcrComponent.Inspect();
+            string state = info.Valid
+                ? $"已安装 v{info.ComponentVersion}（快速检查通过；完整版本/SHA-256 校验在「验证组件」、测试或识别时执行）"
+                : $"未安装或不可用：{info.Error}";
+            LocalOcrInfoText.Text =
+                $"离线 OCR 组件目录：{info.Directory}\n状态：{state}\n组件包含 component.json、3 个 ONNX 模型、许可文件与运行库；未安装组件不影响基础版使用云端 OCR。";
+            OcrProductInfoText.Text =
+                $"接口：{def.Id}\n" +
+                "引擎：PaddleOCR PP-OCRv6 small + ONNX Runtime 1.32.0 CPU（完全本机离线，无网络调用）\n" +
+                $"用途：{def.Purpose}\n" +
+                $"语言：{def.Languages}\n" +
+                "坐标：仅输出可编辑纯文本\n" +
+                $"权限：{def.PermissionRequirement}\n" +
+                $"组件路径：{info.Directory}\n" +
+                $"提示：{def.AvailabilityNote}";
+            ValidateOcrBtn.Content = "验证组件";
+            TestOcrProfileBtn.Content = "测试本地组件";
+            ValidateOcrBtn.ToolTip = "校验离线 OCR 组件版本与模型 SHA-256（不加载模型、不联网）";
+            TestOcrProfileBtn.ToolTip = "校验组件并用内置样图执行一次本地识别（无网络、无费用）";
+            OcrBillingBtn.Visibility = Visibility.Collapsed;
+            OcrDocBtn.Visibility = Visibility.Collapsed;
+            UpdateOcrLastTestStatus();
             return;
         }
 
@@ -492,7 +539,9 @@ draft.OcrProvider = provider;
         var status = OcrTestStatusStore.Get(key);
         if (status == null)
         {
-            OcrLastTestText.Text = "最近测试状态：未测试（切换接口或修改凭据后需重新测试）";
+            OcrLastTestText.Text = def.Provider == "Local"
+                ? "最近测试状态：未测试（验证/测试仅在需要时加载组件，不影响保存）"
+                : "最近测试状态：未测试（切换接口或修改凭据后需重新测试）";
             OcrLastTestText.Foreground = System.Windows.Media.Brushes.Gray;
             return;
         }
@@ -562,6 +611,8 @@ draft.OcrProvider = provider;
 
     private IOcrProvider? CreateUiOcrProvider(OcrEndpointDefinition def)
     {
+        if (def.Provider == "Local")
+            return new LocalOcrProvider(def);
         if (def.Provider == "Baidu")
         {
             var keys = new BaiduKeys
@@ -617,17 +668,18 @@ draft.OcrProvider = provider;
         var provider = CreateUiOcrProvider(def);
         if (provider == null) return;
 
-        SetOcrTestBusy(true, "正在验证凭据…");
+        bool local = def.Provider == "Local";
+        SetOcrTestBusy(true, local ? "正在校验离线 OCR 组件…" : "正在验证凭据…");
         try
         {
-            // 只验证凭据有效性，不执行识别、不写入接口测试状态
+            // 只验证凭据/组件有效性，不执行识别、不写入接口测试状态
             string msg = await provider.ValidateCredentialsAsync(CancellationToken.None);
-            OcrActionStatus.Text = "✓ 凭据验证通过：" + msg;
+            OcrActionStatus.Text = (local ? "✓ 组件校验通过：" : "✓ 凭据验证通过：") + msg;
             OcrActionStatus.Foreground = System.Windows.Media.Brushes.SeaGreen;
         }
         catch (Exception ex)
         {
-            OcrActionStatus.Text = "✗ 凭据验证失败：" + ex.Message;
+            OcrActionStatus.Text = (local ? "✗ 组件校验失败：" : "✗ 凭据验证失败：") + ex.Message;
             OcrActionStatus.Foreground = System.Windows.Media.Brushes.Crimson;
         }
         finally
@@ -647,10 +699,14 @@ draft.OcrProvider = provider;
             return;
         }
 
-        var confirm = MessageBox.Show(
-            $"「测试此接口」将使用内置文字样图向 {OcrProfileCatalog.ProviderDisplayName(def.Provider)} 的「{def.DisplayName}」发起一次真实识别调用，可能产生费用（免费额度与计费以服务商账号为准）。\n\n是否继续？",
-            "测试此接口", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (confirm != MessageBoxResult.Yes) return;
+        bool local = def.Provider == "Local";
+        if (!local)
+        {
+            var confirm = MessageBox.Show(
+                $"「测试此接口」将使用内置文字样图向 {OcrProfileCatalog.ProviderDisplayName(def.Provider)} 的「{def.DisplayName}」发起一次真实识别调用，可能产生费用（免费额度与计费以服务商账号为准）。\n\n是否继续？",
+                "测试此接口", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+        }
 
         var provider = CreateUiOcrProvider(def);
         if (provider == null) return;
@@ -658,7 +714,7 @@ draft.OcrProvider = provider;
         var draft = BuildDraft();
         string key = OcrTestStatusStore.BuildKey(def, draft);
 
-        SetOcrTestBusy(true, "正在调用所选接口测试…");
+        SetOcrTestBusy(true, local ? "正在测试本地离线 OCR 组件…" : "正在调用所选接口测试…");
         try
         {
             string msg = await provider.TestProfileAsync(OcrTestSample.Png, CancellationToken.None);
@@ -669,7 +725,7 @@ draft.OcrProvider = provider;
         catch (Exception ex)
         {
             OcrTestStatusStore.MarkFailed(key, ex.Message);
-            OcrActionStatus.Text = "✗ 接口测试失败：" + ex.Message;
+            OcrActionStatus.Text = (local ? "✗ 本地组件测试失败：" : "✗ 接口测试失败：") + ex.Message;
             OcrActionStatus.Foreground = System.Windows.Media.Brushes.Crimson;
         }
         finally
@@ -746,12 +802,20 @@ draft.OcrProvider = provider;
         {
             string fbDisplay = OcrProfileCatalog.FullDisplayName(draft.Ocr.FallbackProfileId);
             bool cross = OcrProfileResolver.IsCrossProviderFallback(draft);
-            string msg =
-                $"启用备用接口后，当主接口明确返回已核实的额度/配额错误码时，程序会把当前图片再次发送给：\n{fbDisplay}\n\n" +
-                "这可能产生额外费用；免费额度用完后服务商也可能直接计费，不保证“用尽即切换”。" +
-                (cross
-                    ? "\n\n备用接口与当前主接口/场景接口属于不同服务商，图片将再次上传给该服务商。是否明确同意并启用？"
-                    : "\n\n是否启用？");
+            string msg;
+            if (OcrProfileCatalog.IsLocalProfile(draft.Ocr.FallbackProfileId))
+            {
+                msg = $"启用备用接口后，当主接口明确返回已核实的额度/配额错误码时，程序会改用：\n{fbDisplay}\n\n" +
+                      "本地离线 OCR 在本机识别，不上传图片、不产生云端费用。\n\n是否启用？";
+            }
+            else
+            {
+                msg = $"启用备用接口后，当主接口明确返回已核实的额度/配额错误码时，程序会把当前图片再次发送给：\n{fbDisplay}\n\n" +
+                      "这可能产生额外费用；免费额度用完后服务商也可能直接计费，不保证“用尽即切换”。" +
+                      (cross
+                          ? "\n\n备用接口与当前主接口/场景接口属于不同服务商，图片将再次上传给该服务商。是否明确同意并启用？"
+                          : "\n\n是否启用？");
+            }
             var confirm = MessageBox.Show(msg, "启用备用接口", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (confirm != MessageBoxResult.Yes) return;
         }

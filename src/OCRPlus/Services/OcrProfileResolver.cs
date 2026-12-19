@@ -67,6 +67,8 @@ public static class OcrProfileResolver
             return false;
         if (!OcrProfileCatalog.TryGetProvider(cfg.Ocr.FallbackProfileId, out string fallbackProvider))
             return false;
+        if (OcrProfileCatalog.IsLocalProvider(fallbackProvider))
+            return false; // 备用为本机离线 OCR：不会再次上传图片，无需跨服务商同意
         foreach (string id in ResolveEffectivePrimaryIds(cfg))
         {
             if (OcrProfileCatalog.TryGetProvider(id, out string primaryProvider) &&

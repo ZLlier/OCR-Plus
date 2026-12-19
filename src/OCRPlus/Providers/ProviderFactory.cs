@@ -17,18 +17,25 @@ public static class ProviderFactory
         if (!OcrProfileCatalog.TryGet(profileId, out var endpoint))
             throw new InvalidOperationException($"不支持的 OCR 接口配置：{profileId}");
 
+        bool local = endpoint.Provider == "Local";
         bool tencent = endpoint.Provider == "Tencent";
-        string key = profileId + "\u0000" + (tencent
-            ? "Tencent\u0000" + cfg.Tencent.SecretId + "\u0000" + cfg.Tencent.SecretKey
-            : "Baidu\u0000" + cfg.Baidu.OcrApiKey + "\u0000" + cfg.Baidu.OcrSecretKey);
+        string key = local
+            ? profileId + "\u0000Local"
+            : profileId + "\u0000" + (tencent
+                ? "Tencent\u0000" + cfg.Tencent.SecretId + "\u0000" + cfg.Tencent.SecretKey
+                : "Baidu\u0000" + cfg.Baidu.OcrApiKey + "\u0000" + cfg.Baidu.OcrSecretKey);
 
         lock (Gate)
         {
             if (_ocrCache is { } cached && cached.Key == key) return cached.Provider;
-            IOcrProvider ocrProvider = tencent
-                ? new TencentOcrProvider(cfg.Tencent, endpoint)
-                : new BaiduOcrProvider(cfg.Baidu, endpoint);
+            IOcrProvider? old = _ocrCache?.Provider;
+            IOcrProvider ocrProvider = local
+                ? new LocalOcrProvider(endpoint)
+                : tencent
+                    ? new TencentOcrProvider(cfg.Tencent, endpoint)
+                    : new BaiduOcrProvider(cfg.Baidu, endpoint);
             _ocrCache = (key, ocrProvider);
+            if (old is IDisposable disposable) { try { disposable.Dispose(); } catch { } }
             return ocrProvider;
         }
     }
@@ -65,11 +72,17 @@ public static class ProviderFactory
     /// <summary>清空服务商实例缓存与百度鉴权缓存（配置导入/凭据变更后调用）。</summary>
     internal static void ResetCache()
     {
+        IOcrProvider? oldOcr;
+        ITranslateProvider? oldTranslate;
         lock (Gate)
         {
+            oldOcr = _ocrCache?.Provider;
+            oldTranslate = _translateCache?.Provider;
             _ocrCache = null;
             _translateCache = null;
         }
+        if (oldOcr is IDisposable d1) { try { d1.Dispose(); } catch { } }
+        if (oldTranslate is IDisposable d2) { try { d2.Dispose(); } catch { } }
         BaiduOcrProvider.ResetAuthCacheForTests();
     }
 }

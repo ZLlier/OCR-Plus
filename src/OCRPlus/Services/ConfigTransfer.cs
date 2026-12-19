@@ -396,8 +396,11 @@ public static class ConfigTransfer
         sb.AppendLine($"备用接口：{FallbackText(t)}");
         if (t.Ocr.EnableFallback && !string.IsNullOrWhiteSpace(t.Ocr.FallbackProfileId))
         {
-            sb.AppendLine(
-                $"备用接口提示：仅对已核实的额度/配额错误码切换，会把当前图片再次发送给「{OcrProfileCatalog.FullDisplayName(t.Ocr.FallbackProfileId)}」，可能产生额外费用；免费额度用完后也可能直接计费，不保证切换。");
+            if (OcrProfileCatalog.IsLocalProfile(t.Ocr.FallbackProfileId))
+                sb.AppendLine("备用接口提示：备用为本地离线 OCR，不会上传图片、不产生云端费用；本地识别错误不会触发云端回退。");
+            else
+                sb.AppendLine(
+                    $"备用接口提示：仅对已核实的额度/配额错误码切换，会把当前图片再次发送给「{OcrProfileCatalog.FullDisplayName(t.Ocr.FallbackProfileId)}」，可能产生额外费用；免费额度用完后也可能直接计费，不保证切换。");
         }
         sb.AppendLine($"热键：截图={t.Hotkeys.ScreenshotOcr}，截图翻译={t.Hotkeys.ScreenshotTranslate}，重新识别上次区域={t.Hotkeys.RepeatLastRegion}，剪贴板={t.Hotkeys.ClipboardOcr}，划词={t.Hotkeys.TranslateSelection}");
         sb.AppendLine($"开机自启动：{OnOff(t.AutoStart)}");
@@ -735,6 +738,7 @@ public static class ConfigTransfer
         {
             "Baidu" => "百度",
             "Tencent" => "腾讯云",
+            "Local" => "本地 OCR",
             _ => provider,
         };
 

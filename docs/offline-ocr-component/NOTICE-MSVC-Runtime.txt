@@ -1,0 +1,13 @@
+OCR+ 离线 OCR 组件附带 Microsoft Visual C++ Redistributable 运行库文件（runtime 子目录）：
+  msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll
+
+原因：ONNX Runtime 原生库依赖 MSVC 运行库；部分 Windows 10 系统自带的旧版
+msvcp140.dll（例如 14.00.24215）无法初始化 ONNX Runtime 1.32.0，导致运行时崩溃。
+组件随附较新的 Visual C++ 14.44.35208.0 运行库，并在加载 ONNX Runtime 前预加载，
+以保证断网/离线环境可用。
+
+这些运行库文件归 Microsoft Corporation 所有，按 Microsoft Visual Studio /
+Visual C++ Redistributable 的可再分发条款随本组件一并分发。官方下载地址：
+https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+本文件不替代 Microsoft 的许可条款；正式发布前请项目方复核可再分发条款与来源。

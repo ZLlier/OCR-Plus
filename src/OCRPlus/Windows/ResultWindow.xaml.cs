@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using OCRPlus.Providers;
 using OCRPlus.Services;
 using Button = System.Windows.Controls.Button;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -111,6 +112,7 @@ public partial class ResultWindow : Window
     private Action? _retryAction;
     private Action? _openSettingsAction;
     private Action? _repeatAction;
+    private bool _localOcrSource;
 
     public ResultWindow(AppController controller)
     {
@@ -129,6 +131,7 @@ public partial class ResultWindow : Window
         _retryAction = null;
         _openSettingsAction = null;
         _repeatAction = null;
+        _localOcrSource = false;
         _originalText = "";
         _draftText = "";
         _history.Clear();
@@ -144,6 +147,7 @@ public partial class ResultWindow : Window
         _draftCaret = 0;
         _durationMs = info?.DurationMs ?? 0;
         _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
+        _localOcrSource = OcrProfileCatalog.IsLocalProfile(info?.ProfileId);
         _retryAction = null;
         _openSettingsAction = null;
         _repeatAction = repeatAction;
@@ -184,6 +188,7 @@ public partial class ResultWindow : Window
         _draftText = _originalText;
         _durationMs = info?.DurationMs ?? 0;
         _fallbackNotice = info is { UsedFallback: true } ? info.FallbackNotice : null;
+        _localOcrSource = OcrProfileCatalog.IsLocalProfile(info?.ProfileId);
         _retryAction = retryAction;
         _openSettingsAction = openSettingsAction;
         _repeatAction = repeatAction;
@@ -380,7 +385,8 @@ public partial class ResultWindow : Window
     private void TranslateCurrent()
     {
         if (_messageMode || string.IsNullOrWhiteSpace(CurrentText)) return;
-        _controller.TranslateText(CurrentText, Native.WindowRect(this));
+        // 本地 OCR 来源在发送原文前由控制器确认联网翻译；拒绝时保留本窗口与原文，不发送请求
+        _controller.TranslateText(CurrentText, Native.WindowRect(this), localOcrSource: _localOcrSource);
     }
 
     private void Translate_Click(object sender, RoutedEventArgs e) => TranslateCurrent();

@@ -577,3 +577,89 @@ dotnet test OCRPlus.sln -c Release
 1. **交付物回退**：本轮无主程序代码、配置或版本号变更；如需撤销 F5a 文档/样本，可删除 `docs/offline-ocr-evaluation.md`、`docs/offline-ocr-samples/`、`docs/offline-ocr-results.json` 并回退本章报告修改（或 `git revert` 本次提交）；不会影响 v1.5.0 F4 功能与构建。
 2. **原型环境**：仓库外 `D:\Mine\Code\Zcode\OCR_f5a_eval`（含独立 `.venv` 约 306 MiB、结果 JSON、联系表与日志）可在确认后删除，不影响主程序。
 3. **发布与配置**：`publish/` 未改动（仍 v1.2.9）；未读取/修改用户配置与密钥；本轮未引入任何运行时依赖或后台服务，回退无需清理配置或模型文件。
+
+---
+
+## 八、v1.6.0（F5b 离线 OCR 接入）
+
+- 执行日期：2026-12-19
+- 执行基线：v1.5.0 F4（`ac89353`）+ F5a 离线 OCR 技术验证（`3657a89`，结论为建议进入 F5b）
+- 目标版本：v1.6.0，仅执行需求文档 **F5b 通过验证后接入主程序**；不改变默认 OCR 服务商，不把离线 OCR 设为默认
+- 交付结论：代码、文档、自动化测试、离线组件包、隔离单文件构建、UI 冒烟与无组件启动检查已完成；未执行正式发布，`publish/` 仍为 v1.2.9 未动。
+
+### 1. 工作包与验收条目
+
+| 交付项 | 内容 |
+| --- | --- |
+| 工作包 | F5b：实现本地 `IOcrProvider`；基础版继续单文件发布；提供独立可选组件与离线安装说明，校验组件版本与完整性；未启用时不加载模型；升级保留原服务商；本地 OCR 缺少模型/内存不足/识别失败给出本地错误且禁止自动上传；本地 OCR 仅覆盖识别，后续翻译联网前明确告知目标服务商并确认，拒绝后保留原文不发送；无云端凭据下普通截图/剪贴板/固定区域识别可用，模拟服务计数确认本地识别及拒绝翻译零云端请求；卸载组件后基础版仍可启动 |
+| 已完成 | 本地 Provider + C# PP-OCRv6/ONNX Runtime 推理流水线；组件 `component.json` 版本/模型与文件 SHA-256/许可/运行库完整性校验；按需加载与释放；设置页本地 OCR 选项/状态/验证组件/测试本地组件；本地错误码与云端备用隔离；本地 OCR 翻译前确认（拒绝保留原文）；离线组件构建脚本、离线安装说明、许可文件；隔离单文件构建与组件 zip；测试/冒烟 |
+| 未完成/待验 | 物理断网适配器验收（当前会话无管理员权限，未物理断网；已验证无云端凭据、本地组件与零模拟云端请求）；本地 OCR 来源翻译选择「是」后的真实云端翻译成功链路；真实低内存机器；`%APPDATA%\OCRPlus\offline-ocr` 回退安装路径；组件下载构建分支；其余列第 4 节 |
+
+### 2. 变更清单与行为说明
+
+新增：
+
+- `src/OCRPlus/Providers/LocalOcrComponent.cs`：组件目录定位（exe 同级 `offline-ocr` → `%APPDATA%\OCRPlus\offline-ocr`）；`component.json` 校验（schema=`ocrplus-offline-ocr-component`、apiVersion=1、componentVersion=1.0.0、minAppVersion ≤ 当前版本）；3 个模型内置期望大小/SHA-256 与清单/实际文件三方一致；许可文件（RapidOCR、MODEL_LICENSES、ONNX Runtime）与 MSVC 运行库 4 个 DLL 存在/哈希校验；`Inspect` 轻量状态（不哈希/不加载模型）与 `Validate` 完整校验；错误码 `local_component_missing` / `local_component_invalid` / `local_component_incompatible` / `local_component_corrupt`。
+- `src/OCRPlus/Providers/LocalOcrEngine.cs`：C# 复刻 RapidOCR 3.10.1 PP-OCRv6 small 推理流水线（ONNX Runtime CPU）：PNG 解码为 BGR、全局预处理/纵向 padding、检测长边上限 960（`max/960`）、DB 后处理（阈值 0.3、2x2 膨胀、8 连通域凸包+最小外接矩形、box_score、unclip 1.6、clamp/过滤）、透视裁切、PP-OCRv4 方向分类（48×192，>0.9 旋转 180°）、PP-OCRv6 识别（48 高动态宽、按宽高比排序批量 6、模型内嵌字符表 CTC 解码、text_score=0.5 过滤）、中心 y/x 排序输出。包含 ONNX Runtime 原生 DLL 解析器（优先本程序/NATIVE_DLL_SEARCH_DIRECTORIES，避免命中旧版 System32 `onnxruntime.dll`）与组件自带 MSVC 运行库预加载（解决旧系统 `msvcp140.dll` 14.00 无法初始化 ONNX Runtime 的问题）。
+- `src/OCRPlus/Providers/LocalOcrProvider.cs`：实现 `IOcrProvider`（Name=本地 OCR，ProfileId=local.ppocrv6）；构造不校验/不加载模型；首次识别/测试在后台线程校验组件并加载 3 个 ONNX 会话，复用会话直至释放；`ValidateCredentialsAsync` 只校验组件完整性；`TestProfileAsync` 校验内置样图并实际本机识别；本地错误统一 `ProviderException`（`local_component_*`、`local_out_of_memory`、`local_ocr_error`、`empty_result`、`invalid_sample`）；无任何网络调用；`Dispose` 释放会话（进行中的请求完成后释放）；低可用内存预检（<256 MB → `local_out_of_memory`）与 OOM/推理异常包装。
+- `tests/OCRPlus.Tests/LocalOcrTests.cs`（6 项）：组件版本/清单/哈希/运行库/许可校验；Provider 懒加载、组件校验不加载模型、复用/释放、OOM/通用错误/低内存/组件缺失/无效样图/空结果/取消；本地失败不触发云端备用且零模拟 HTTP 请求、本地成功率零云端请求；本地 OCR 翻译确认拒绝返回 false、目标服务商名称、不调用翻译工厂/Provider/HTTP；本地配置迁移/导出导入/缺失凭据/备用摘要/保存门禁/BuildKey；ProviderFactory 本地路由与缓存。
+- `tests/OCRPlus.Tests/LocalOcrModelTests.cs`（1 项，环境变量门控）：设置 `OCRPLUS_OFFLINE_COMPONENT_DIR` 指向含正式 `component.json` 的离线组件时，先调用生产 `LocalOcrComponent.Validate`，再用 C# 引擎跑全部 60 张 F5a 固定样本（预热 3 张后单次遍历），断言失败 0、CER ≤8%、P95 ≤2 秒；未设置环境变量时不加载模型直接返回。
+- `docs/offline-ocr-install.md`：离线组件内容/版本/模型 SHA-256、离线安装（解压到 exe 同级或 `%APPDATA%\OCRPlus`）、验证/测试/保存、卸载、行为限制、许可与维护者构建说明。
+- `docs/offline-ocr-component/`：`LICENSE-RapidOCR.txt`、`MODEL_LICENSES.md`、`LICENSE-ONNXRuntime.txt`、`ThirdPartyNotices-ONNXRuntime.txt`、`NOTICE-MSVC-Runtime.txt`（组件打包用许可源文件）。
+- `scripts/build-offline-component.ps1`：校验/复制 3 个模型（支持 `-ModelSource` 本地源或从 ModelScope 固定 URL 下载并校验大小/SHA-256）、复制 `-RuntimeSource` 的 4 个 VC 运行库 DLL、复制许可文件与安装说明、生成 `component.json`（列出所有文件大小与 SHA-256）并可打包 `OCRPlus-offline-ocr-1.0.0.zip`（解压含顶层 `offline-ocr/`）。
+
+修改：
+
+- `src/OCRPlus/OCRPlus.csproj`：版本 `1.5.0` → `1.6.0`；新增 `Microsoft.ML.OnnxRuntime` 1.32.0 引用；新增 `<RuntimeIdentifier>win-x64</RuntimeIdentifier>`（保证原生 onnxruntime.dll 正确进入输出/单文件）。
+- `src/OCRPlus/Providers/OcrProfileCatalog.cs`：新增 `LocalPpOcrV6 = "local.ppocrv6"`（Provider=`Local`，显示名 `本地 OCR · PP-OCRv6 small（离线）`）；`NormalizeProvider`/`ForProvider`/`ProviderDisplayName`/`IsLocalProvider`/`IsLocalProfile` 支持 Local。
+- `src/OCRPlus/Providers/ProviderFactory.cs`：按 Local 产品创建 `LocalOcrProvider`（缓存键不含云端凭据）；替换缓存或 `ResetCache` 时释放旧 OCR/翻译 Provider（本地模型随配置切换/退出释放）。
+- `src/OCRPlus/Services/OcrTestStatusStore.cs`：本地接口 BuildKey 不含云端凭据；本地默认/场景/备用接口不要求云端接口测试门禁（允许无组件/无凭据保存并由本地错误提示）；凭据变更对 Local 恒为 false；云端逻辑保持不变。
+- `src/OCRPlus/Services/OcrProfileResolver.cs`：备用为本地离线 OCR 时不视为跨服务商上传（`IsCrossProviderFallback` 返回 false）。
+- `src/OCRPlus/Services/ConfigTransfer.cs`：备用为本地的摘要提示改为“不上传图片、不产生云端费用”；本地接口配置可正常导出/导入；缺失凭据检查不会要求本地 OCR 的云端凭据。
+- `src/OCRPlus/AppController.cs`：`TranslateText` 增加 `localOcrSource` 参数并返回 bool；本地来源发送前用 MessageBox 明确告知目标翻译服务商（默认 `Config.TranslateProvider` → 百度翻译/腾讯云机器翻译），拒绝/异常返回 false 且不创建翻译窗、不请求；确认结果写诊断日志 `translate_consent`（仅 accepted/declined 元数据）；截图翻译 OCR 成功且本地来源被拒绝时保留原文并在结果窗展示（不自动复制、不发送翻译）；注入翻译 Provider 工厂便于测试；Shutdown/Dispose 调用 `ProviderFactory.ResetCache()` 释放本地模型。
+- `src/OCRPlus/Windows/ResultWindow.xaml.cs`：`ShowText`/ShowMessage 记录 `_localOcrSource`（按 `OcrProfileCatalog.IsLocalProfile(info.ProfileId)`），点击翻译/`Ctrl+T` 时传入 `localOcrSource`；拒绝时结果窗与原文保留。
+- `src/OCRPlus/Windows/SettingsWindow.xaml(.cs)`：服务商下拉新增「本地 OCR（离线）」；新增本地 OCR 面板与组件目录/状态说明；本地产品信息、隐藏计费/文档按钮、按钮变为「验证组件」/「测试本地组件」（测试本地不弹计费确认）；`BuildDraft`/`ApplyConfigToUi`/`UpdateOcrPanelVisibility` 等三服务商映射；备用为本地时的提示/保存确认文案；更新日志 v1.6.0；翻译区新增本地 OCR 翻译确认说明。
+- `tests/OCRPlus.Tests/OcrProfileCatalogTests.cs`：目录 8 项（含本地），本地元数据校验，Local 映射/显示名/工厂路由。
+- `tests/OCRPlus.Tests/OCRPlus.Tests.csproj`：`RuntimeIdentifier=win-x64` 使测试输出正确加载 ONNX Runtime 原生库。
+- `docs/offline-ocr-evaluation.md`：追加第 8 节 F5b C# 原生实现复测结果与差异说明。
+- `README.md`：新增本地离线 OCR 章节、首次使用/升级说明、目录结构、F5b 功能与组件安装说明链接。
+
+#### 2.1 行为说明
+
+1. **默认与升级**：默认 OCR 仍为 `baidu.general-basic`（旧版配置迁移/加载逻辑不变，`ConfigVersion` 仍为 2）；只有用户在设置中手动选择「本地 OCR（离线）」并保存才切换；配置导出/导入保留 `local.ppocrv6` 选择。
+2. **单一组件契约**：`offline-ocr/` 组件 14 个文件（`component.json` + 3 个 ONNX 模型 + 4 个 MSVC 运行库 DLL + 6 个许可/Notice/README 文件），版本 1.0.0 / apiVersion 1 / minAppVersion 1.6.0；模型 + 运行库 + 许可均按清单与实际字节校验；任一缺失/大小/哈希不符或版本不兼容均给出本地错误。
+3. **按需加载与释放**：设置页仅 `Inspect` 看目录/清单/文件大小；「验证组件」只做完整哈希校验不创建 ONNX 会话；「测试本地组件」/实际识别才创建 3 个会话；切换回云端 Provider、导入/变更配置、退出程序时释放会话（进行中的识别完成后释放）。
+4. **错误隔离**：本地错误码不在 `OcrFallbackPolicy` 任何允许清单内，本地 OCR 失败（缺组件/损坏/不兼容/内存不足/推理异常/空结果）不会触发备用接口，不会自动上传图片；结果窗展示本地错误文字。
+5. **本地 OCR 后翻译**：截图翻译 OCR 成功且为本地来源 → 确认框（告知目标翻译服务商）；选择「否」→ 结果窗显示原文、不创建翻译窗、不发送请求；结果窗翻译/`Ctrl+T` 同理保留结果窗。选择「是」后按原翻译窗流程请求翻译（仍由所选云端翻译 Provider 完成）。划词翻译不经过本地 OCR，维持原行为。
+6. **基础版单文件**：`OCRPlus.exe` 仍为单文件自包含（内置 ONNX Runtime，模型不在 exe 内）；`offline-ocr/` 独立可选；删除组件后 exe 正常启动，若配置指向本地 OCR 则触发识别时返回“未安装离线 OCR 组件”本地错误。
+
+### 3. 验证
+
+- 环境：Windows 10 专业版 10.0.19045 x64；Intel Core i7-8550U 4C/8T；15.9 GiB RAM；.NET SDK 8.0.424（用户目录）；ONNX Runtime 1.32.0（NuGet `Microsoft.ML.OnnxRuntime`）；无真实云端 Key，未调用真实云端。
+- 构建：`dotnet build OCRPlus.sln -c Release` → **0 错误 / 2 个既有警告**（`ScreenshotOverlayWindow.xaml.cs` CS8602 ×2；`RuntimeIdentifier` 与解析器调整后无新增编译/单文件警告）。
+- 自动化测试：`dotnet test OCRPlus.sln -c Release` → **通过 368 / 失败 0 / 跳过 0**（F5a/F4 基线 361 → 新增 7 项：`LocalOcrTests` 6 项 + 环境变量门控真实模型回归 1 项；无真实 Key/云端请求）。
+- C# 真实模型回归（环境变量门控）：以正式构建的 `offline-ocr` 组件运行 `LocalOcrModelTests` → 生产组件校验通过；60/60 张 F5a 固定样本 0 失败、**总体 CER 1.28%（100/7789）**、预热 3 张后 **P50 810 ms / P95 1147 ms / 最大 1670 ms**；分组 CER：中文 0.40%、英文 0.00%、中英混排 1.46%、小字号 1.25%、深色 6.96%、多行 0.44%（均计入总体，未剔除；与 F5a Python 原型 1.45% / P95 1330 ms 的对比见 `docs/offline-ocr-evaluation.md` 第 8 节）。
+- 离线组件包：`D:\Mine\Code\Zcode\OCR_f5a_eval\built\offline-ocr`（14 文件，32,892,645 字节 / 31.37 MiB；含 3 模型 31,749,509 字节、4 个 MSVC 运行库 14.44、许可与清单）；zip `D:\Mine\Code\Zcode\OCR_run_v160\OCRPlus-offline-ocr-1.0.0.zip`（27,440,471 字节，SHA-256 `186adc7d9a39301c001d2f3c67fa8798154d2dd1bc9a8aac68fdecde00d41525`）。
+- 隔离发布：`D:\Mine\Code\Zcode\OCR_run_v160\OCRPlus.exe`（单文件自包含，**79,241,956 字节**，SHA-256 `5dff316396f51aba7f986d0b9a8d2ec0275d23a94f34fccc35941808e53cc537`）；目录同时放置独立 `offline-ocr\` 组件与 zip；已删除多余 `.lib`/`.pdb`。本机 `C:\Windows\System32` 存在旧版 `onnxruntime.dll`（2.8KB 系统组件）与旧版 `msvcp140.dll`（14.00.24215），单文件 exe 通过解析器优先加载自带 ONNX Runtime 原生库、组件预加载自带 VC 运行库后成功运行本地 OCR。
+- UI 冒烟（隔离 v1.6.0，有组件）：**29 PASS / 0 FAIL**——首次欢迎/设置 v1.6.0、更新日志 v1.6.0、服务商下拉 3 项含本地、选择本地后产品为 `PP-OCRv6 small（离线）`、组件状态已安装 v1.0.0、验证组件通过、测试本地组件通过、保存关闭、配置持久化 `local.ppocrv6`/`OcrProvider=Local` 且无云端凭据；剪贴板图片（`chinese_01.png`）本地 OCR 成功并正确返回中文原文（`项目周报摘要…`）；结果窗点击「翻译」弹出「本地 OCR 翻译确认」框，文案明确告知「百度翻译」/不会上传图片/保留原文，点击「否」后无翻译窗、结果窗保留原文；显示 `OFFLINETEST2026` 文本窗口后 F4 框选普通截图本地 OCR 成功；`Ctrl+Alt+R` 固定区域重复识别本地 OCR 成功；进程存活且无 crash.log。
+- 基础版/缺失组件冒烟：`OCR_run_v160_nocomp` 仅复制 `OCRPlus.exe` 与已有本地配置 → **5 PASS / 0 FAIL**——无 `offline-ocr` 基础版正常启动、已有配置不弹首导、剪贴板识别返回本地错误“未安装离线 OCR 组件（缺少 offline-ocr 文件夹）…”、进程存活、无 crash.log。
+- 重启/单实例检查：**7 PASS / 0 FAIL**（已有配置重启常驻、不弹首导、单实例提示含 v1.6.0 并退出、首实例正常、无 crash.log）。
+- 模拟服务计数（自动化）：`LocalFailure_DoesNotTriggerCloudFallback_AndZeroCloudRequests` 用 `FakeHttpHandler` 替换 `TencentCloudClient.Http`，本地缺失/成功链路及备用均 0 请求、备用 Provider 0 调用；`TranslationConsent_RefusalKeepsSourceAndSendsZeroRequests` 拒绝翻译时不调用翻译工厂/Provider、0 HTTP 请求；本地缺失/OOM/低内存/损坏/版本不兼容均由单元测试覆盖。
+- 说明：`publish/` 未触碰（仍为 v1.2.9）；根目录 `OCRPlus-settings.json` 未读取/修改且保持忽略；组件包使用 F5a 已核验的 3 个模型与本地可再分发 VC 运行库；未使用真实密钥。
+
+### 4. 未验证项与遗留（明确标记，未虚报通过）
+
+1. **物理断网机器验收**：当前无管理员权限，未禁用网络适配器/物理断网；已用无云端凭据配置、本地组件离线路径、单元测试模拟 HTTP 计数 0 与组件校验证明本地识别不依赖云端，但“无云端凭据且物理断网”整机验收仍需在目标机器复测（普通截图、剪贴板、固定区域识别均须通过）。
+2. **本地 OCR 翻译选择「是」后的真实链路**：UI 冒烟只验证了确认框与拒绝路径（0 请求、保留原文）；选择「是」后由真实云端翻译服务成功翻译未验证（无真实凭据/未联网调用）；翻译窗自身逻辑沿用既有测试。腾讯云翻译服务商名称/确认文案由单元测试覆盖，UI 确认框仅实测默认百度翻译。
+3. **真实低内存环境**：`local_out_of_memory` 由预检查逻辑（可注入 false）、OOM 异常包装单元测试覆盖，未在真实低内存机器上观察系统级加载失败行为。
+4. **组件损坏/版本不兼容/哈希不符的 UI 路径**：`LocalOcrComponent` 的版本、清单、哈希、缺失许可/运行库校验由单元测试覆盖；UI 冒烟仅实测“有效组件”与“完全删除组件目录”两种；`%APPDATA%\OCRPlus\offline-ocr` 回退路径未 UI 实测。
+5. **组件构建脚本下载分支与官方再分发条款**：本次组件用本地已有模型（F5a 哈希一致）与本地 VC 运行库 14.44 构建；脚本“省略 `-ModelSource` 自动从 ModelScope 下载”分支未实际执行验证；MSVC 运行库来自本地 Python 环境，正式发布前项目方需复核 Microsoft 可再分发条款与许可清单（当前附 NOTICE 说明与官方链接）。
+6. **真实桌面截图与多环境**：本地 OCR UI 冒烟使用合成中文样本及简单显示窗口（ASCII 文本），未覆盖真实复杂桌面截图、多显示器/混合 DPI、Win11、其他 CPU/低端机；C# 引擎与 Python 原型在 60 张固定样本上指标接近（CER 1.28% vs 1.45%，P95 1147ms vs 1330ms），但 C# 引擎检测/裁切为实现复刻而非 OpenCV 原实现，深色界面偶发将装饰圆点识别为“●”，任意真实图片质量需进一步抽测。
+7. **其他未测**：本地 OCR 取消发生在推理进行中时，C# ONNX `Run` 不中断但 `OcrService.WaitAsync` 已保证迟到结果丢弃（与云端 Provider 机制一致），未专门测大图长耗时取消；本地 OCR 作为备用接口触发路径（主云端额度错误→切换本地）逻辑允许但未真实验证；配置从 v1.5.0/旧版升级并保存本地 OCR 后若回退旧版会因未知接口 ID 被拒绝（见回退说明）。
+8. **既有遗留**：真实云端 Key 成功链路、真实额度错误备用切换、F4 历史及之前各章未验证项保持不变。
+
+### 5. 回退步骤
+
+1. **源码回退**：`git checkout 3657a89 -- .`（或 `git revert` 本次提交）恢复到 F5a 文档状态（主程序仍为 v1.5.0 F4 `ac89353`）；可删除新增 `src/OCRPlus/Providers/LocalOcrComponent.cs`、`LocalOcrEngine.cs`、`LocalOcrProvider.cs`、`tests/OCRPlus.Tests/LocalOcrTests.cs`、`LocalOcrModelTests.cs`、`docs/offline-ocr-install.md`、`docs/offline-ocr-component/`、`scripts/build-offline-component.ps1`；保留 F5a 的 `docs/offline-ocr-evaluation.md`、`docs/offline-ocr-samples/`、`docs/offline-ocr-results.json`。
+2. **发布包/组件回退**：`publish/` 未改动（仍 v1.2.9）；隔离目录 `D:\Mine\Code\Zcode\OCR_run_v160`、`OCR_run_v160_nocomp` 及组件构建目录 `OCR_f5a_eval\built` 可在确认后删除；基础版与组件本就是独立文件，删除 `offline-ocr\` 即卸载组件。
+3. **配置与密钥**：未读取/修改用户 `publish\config.json` 或根目录 `OCRPlus-settings.json`。F5b 未新增配置字段，`ConfigVersion` 仍为 2；**注意**：若用户已保存 `local.ppocrv6` 为默认/场景接口后再回退到不识别该 ID 的旧版（v1.5.0 及更早），旧版会因“未知的 OCR 接口 ID：local.ppocrv6”拒绝加载配置（需先在旧版恢复窗口导入或重置，或手动改回 `baidu.general-basic`/`tencent.general-basic`）；回退前建议先导出配置备份。组件目录与运行库删除后不影响基础版启动。
